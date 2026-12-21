@@ -1,0 +1,23 @@
+{
+  "name": "better-4tip",
+  "version": "0.0.1",
+  "description": "4Tip but better",
+  "homepage": "https://github.com/ZePandawan/Better-4Tip#readme",
+  "bugs": {
+    "url": "https://github.com/ZePandawan/Better-4Tip/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ZePandawan/Better-4Tip.git"
+  },
+  "license": "ISC",
+  "author": "ZePandawan",
+  "type": "commonjs",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "dependencies": {
+    "discord.js": "^14.28.1"
+  }
+}

@@ -1,0 +1,60 @@
+const {Client, Events, GatewayIntentBits, Collection} = require("discord.js");
+const token = process.env.DISCORD_TOKEN;
+const fs = require("node:fs");
+const writeLogs = require("./utils/writeLogs")
+const client = new Client({ intents: [GatewayIntentBits.Guilds]});
+
+// --------------------------------------------------------------------
+// Initialize bot's commands
+// --------------------------------------------------------------------
+client.commands = new Collection();
+const commandFiles = fs.readdirSync('./src/commands').filter(file => file.endsWith('.js'));
+commandFiles.forEach(commandFile => {
+    let commandConfig = require(`./commands/${commandFile}`);
+    client.commands.set(commandFile.replace('.js', ''), commandConfig);
+})
+// --------------------------------------------------------------------
+
+// --------------------------------------------------------------------
+// Once Ready Log
+// --------------------------------------------------------------------
+client.once(Events.ClientReady, (readyClient) => {
+    console.log(`Bot logged in as ${readyClient.user.tag} at ${new Date().toLocaleTimeString()}`);
+    writeLogs(`Bot logged in as ${readyClient.user.tag}`);
+});
+// --------------------------------------------------------------------
+
+// --------------------------------------------------------------------
+// Log a message if we have a shutdown
+// --------------------------------------------------------------------
+function handleShutdown(signal) {
+  writeLogs(`Bot shutting down (Signal: ${signal})`);
+  client.destroy(); // Cleanly disconnects the bot from Discord
+  process.exit(0);  // Exits the Node.js process
+}
+
+process.on('SIGINT', () => handleShutdown('SIGINT / Ctrl+C'));
+process.on('SIGTERM', () => handleShutdown('SIGTERM'));
+
+process.on('uncaughtException', (error) => {
+  writeLogs(`CRITICAL ERROR: ${error.stack || error}`);
+  client.destroy();
+  process.exit(1);
+});
+// --------------------------------------------------------------------
+
+// --------------------------------------------------------------------
+// Run the command if command exists on client.commands
+// --------------------------------------------------------------------
+client.on('interactionCreate', async interaction => {
+    if (!interaction.isChatInputCommand()) return;
+    const { commandName } = interaction;
+
+
+    if(client.commands.has(commandName)){
+        client.commands.get(commandName).run(client, interaction).catch(console.error);
+    }
+});
+// --------------------------------------------------------------------
+
+client.login(token); 
