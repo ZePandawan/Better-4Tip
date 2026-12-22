@@ -134,3 +134,9 @@ dist
 .yarn/build-state.yml
 .yarn/install-state.gz
 .pnp.*
+
+# SQLite database (prisma/migrations must stay in git)
+*.db
+*.db-journal
+*.db-wal
+*.db-shm

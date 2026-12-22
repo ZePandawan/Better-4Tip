@@ -1,0 +1,46 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Guild {
+  id               String   @id // ID Discord
+  logChannelId     String?
+  welcomeChannelId String?
+  ticketCategoryId String?
+  staffRoleId      String?
+  createdAt        DateTime @default(now())
+
+  infractions Infraction[]
+  reminders   Reminder[]
+}
+
+model Infraction {
+  id          Int       @id @default(autoincrement())
+  guildId     String
+  userId      String
+  moderatorId String
+  type        String // WARN, TIMEOUT, KICK, BAN
+  reason      String?
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+  guild       Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@index([guildId, userId])
+}
+
+model Reminder {
+  id        Int      @id @default(autoincrement())
+  guildId   String
+  channelId String
+  userId    String
+  message   String
+  remindAt  DateTime
+  sent      Boolean  @default(false)
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@index([sent, remindAt])
+}
