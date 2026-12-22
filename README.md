@@ -54,6 +54,7 @@ node --env-file=src/.env src/app.js
 | `/warn` | Warns a member with a reason and saves it (requires the "Timeout Members" permission) |
 | `/timeout` | Times out a member for up to 28 days with a reason and saves it (you and the bot both need the "Timeout Members" permission) |
 | `/kick` | Kicks a member with a reason, sent to them in a private message, and saves it (you and the bot both need the "Kick Members" permission) |
+| `/ban` | Bans a member with a reason, sent to them in a private message, and saves it. Also accepts the ID of someone who left the server, without the private message (you and the bot both need the "Ban Members" permission) |
 
 To add a command, create a file in `src/commands` that exports `data` (its name and description) and `run`. `/help` picks it up automatically.
 
@@ -67,7 +68,7 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 | `Infraction` | Sanction history (warn, timeout, kick, ban) |
 | `Reminder` | Scheduled reminders |
 
-`/warn`, `/timeout` and `/kick` write to `Infraction`, and create the `Guild` row if it is missing. No command uses `Reminder` yet.
+`/warn`, `/timeout`, `/kick` and `/ban` write to `Infraction`, and create the `Guild` row if it is missing. No command uses `Reminder` yet.
 
 ### Interesting commands
 
