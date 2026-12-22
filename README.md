@@ -56,6 +56,7 @@ node --env-file=src/.env src/app.js
 | `/kick` | Kicks a member with a reason, sent to them in a private message, and saves it (you and the bot both need the "Kick Members" permission) |
 | `/ban` | Bans a member with a reason, sent to them in a private message, and saves it. Also accepts the ID of someone who left the server, without the private message (you and the bot both need the "Ban Members" permission) |
 | `/infractions` | Shows the sanction history of a member, visible only to you. Also accepts the ID of someone who left the server (requires the "Timeout Members" permission) |
+| `/clear` | Deletes the last messages of the channel, 100 at most and none older than 14 days (you and the bot both need the "Manage Messages" permission) |
 
 To add a command, create a file in `src/commands` that exports `data` (its name and description) and `run`. `/help` picks it up automatically.
 
