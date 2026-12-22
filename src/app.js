@@ -11,7 +11,7 @@ client.commands = new Collection();
 const commandFiles = fs.readdirSync('./src/commands').filter(file => file.endsWith('.js'));
 commandFiles.forEach(commandFile => {
     let commandConfig = require(`./commands/${commandFile}`);
-    client.commands.set(commandFile.replace('.js', ''), commandConfig);
+    client.commands.set(commandConfig.data.name, commandConfig);
 })
 // --------------------------------------------------------------------
 
