@@ -52,6 +52,7 @@ node --env-file=src/.env src/app.js
 | `/help` | Lists the available commands |
 | `/test` | Replies "Pong" (development only) |
 | `/warn` | Warns a member with a reason and saves it (requires the "Timeout Members" permission) |
+| `/timeout` | Times out a member for up to 28 days with a reason and saves it (you and the bot both need the "Timeout Members" permission) |
 
 To add a command, create a file in `src/commands` that exports `data` (its name and description) and `run`. `/help` picks it up automatically.
 
@@ -65,7 +66,7 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 | `Infraction` | Sanction history (warn, timeout, kick, ban) |
 | `Reminder` | Scheduled reminders |
 
-`/warn` writes to `Infraction`, and creates the `Guild` row if it is missing. No command uses `Reminder` yet.
+`/warn` and `/timeout` write to `Infraction`, and create the `Guild` row if it is missing. No command uses `Reminder` yet.
 
 ### Interesting commands
 
