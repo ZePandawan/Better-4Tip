@@ -51,6 +51,7 @@ node --env-file=src/.env src/app.js
 |---|---|
 | `/help` | Lists the available commands |
 | `/test` | Replies "Pong" (development only) |
+| `/warn` | Warns a member with a reason and saves it (requires the "Timeout Members" permission) |
 
 To add a command, create a file in `src/commands` that exports `data` (its name and description) and `run`. `/help` picks it up automatically.
 
@@ -64,7 +65,7 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 | `Infraction` | Sanction history (warn, timeout, kick, ban) |
 | `Reminder` | Scheduled reminders |
 
-The tables are ready, but no command uses them yet.
+`/warn` writes to `Infraction`, and creates the `Guild` row if it is missing. No command uses `Reminder` yet.
 
 ### Interesting commands
 
