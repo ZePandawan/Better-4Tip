@@ -11,6 +11,8 @@ function writeLogs(message){
   
     const logEntry = `[${date} ${time}] ${message}\n`;
 
+    // logs/ is not in git, so it is missing after a fresh clone
+    fs.mkdirSync(logsDir, { recursive: true });
     fs.appendFileSync(logFilePath, logEntry, 'utf8');
 }
 

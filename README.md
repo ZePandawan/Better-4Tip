@@ -24,13 +24,7 @@ Run every command from the root of the project.
    CLIENT_ID=your_application_id
    ```
 
-3. Create the `logs` folder, which is not in git and which the bot needs to write its logs:
-
-   ```
-   mkdir -p logs
-   ```
-
-4. Create the database and the Prisma client:
+3. Create the database and the Prisma client:
 
    ```
    npx prisma migrate dev
