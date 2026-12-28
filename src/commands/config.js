@@ -6,6 +6,7 @@ const writeLogs = require("../utils/writeLogs");
 const SETTINGS = [
     { option: 'salon_logs', column: 'logChannelId', label: 'Salon des logs' },
     { option: 'salon_bienvenue', column: 'welcomeChannelId', label: 'Salon de bienvenue' },
+    { option: 'salon_evenements', column: 'eventChannelId', label: 'Salon des événements' },
     { option: 'categorie_tickets', column: 'ticketCategoryId', label: 'Catégorie des tickets' },
     { option: 'role_staff', column: 'staffRoleId', label: 'Rôle du staff' },
 ];
@@ -30,6 +31,10 @@ exports.data = new SlashCommandBuilder()
             .setDescription('Le salon où accueillir les nouveaux membres')
             .addChannelTypes(ChannelType.GuildText))
         .addChannelOption(option => option
+            .setName('salon_evenements')
+            .setDescription('Le salon où mentionner les inscrits quand un événement commence')
+            .addChannelTypes(ChannelType.GuildText))
+        .addChannelOption(option => option
             .setName('categorie_tickets')
             .setDescription('La catégorie où créer les tickets')
             .addChannelTypes(ChannelType.GuildCategory))
@@ -49,7 +54,7 @@ exports.data = new SlashCommandBuilder()
 function getRefusal({ guild, options }) {
     if (SETTINGS.every(({ option }) => !options.get(option))) return "Choisis au moins un réglage à modifier.";
 
-    for (const option of ['salon_logs', 'salon_bienvenue']) {
+    for (const option of ['salon_logs', 'salon_bienvenue', 'salon_evenements']) {
         const channel = options.getChannel(option);
         if (!channel) continue;
         const permissions = guild.members.me.permissionsIn(channel.id);

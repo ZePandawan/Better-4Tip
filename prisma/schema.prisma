@@ -10,12 +10,14 @@ model Guild {
   id               String   @id // ID Discord
   logChannelId     String?
   welcomeChannelId String?
+  eventChannelId   String? // Where the members registered are mentioned when an event starts
   ticketCategoryId String?
   staffRoleId      String?
   createdAt        DateTime @default(now())
 
   infractions Infraction[]
   reminders   Reminder[]
+  events      Event[]
 }
 
 model Infraction {
@@ -43,4 +45,30 @@ model Reminder {
   guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
   @@index([sent, remindAt])
+}
+
+model Event {
+  id              Int      @id @default(autoincrement())
+  guildId         String
+  channelId       String? // Used when the guild has no event channel
+  creatorId       String
+  title           String
+  description     String?
+  startsAt        DateTime
+  maxParticipants Int? // No limit when empty
+  announced       Boolean  @default(false)
+  guild           Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  entries EventEntry[]
+
+  @@index([announced, startsAt])
+}
+
+model EventEntry {
+  eventId   Int
+  userId    String
+  createdAt DateTime @default(now())
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, userId]) // A member can only register once
 }

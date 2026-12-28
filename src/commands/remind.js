@@ -1,5 +1,6 @@
-const { SlashCommandBuilder, EmbedBuilder, InteractionContextType, MessageFlags, PermissionFlagsBits, TimestampStyles, time } = require("discord.js");
+const { SlashCommandBuilder, EmbedBuilder, InteractionContextType, MessageFlags, TimestampStyles, time } = require("discord.js");
 const prisma = require("../services/database");
+const getMissingPermission = require("../utils/getMissingPermission");
 const parseDate = require("../utils/parseDate");
 const writeLogs = require("../utils/writeLogs");
 
@@ -56,27 +57,13 @@ function getRemindAt({ options }) {
 }
 
 // Returns why the reminder can't be scheduled, or null if it can
-function getRefusal({ appPermissions, channel }, remindAt) {
+function getRefusal(interaction, remindAt) {
     if (!remindAt) return "Cette date ou cette heure n'est pas valide. Écris le jour comme 31/12 ou 31/12/2027, et l'heure comme 18:30 ou 18h30.";
     const delay = remindAt.getTime() - Date.now();
     if (delay <= 0) return `Cette date est déjà passée : ${time(remindAt, TimestampStyles.ShortDateTime)}.`;
     if (delay > MAX_DELAY) return "Le rappel ne peut pas être dans plus de 365 jours.";
 
-    // The bot answers a command without these permissions, but needs them to post the reminder later
-    if (!appPermissions.has(PermissionFlagsBits.ViewChannel)) {
-        return "Il me manque la permission « Voir le salon » ici.";
-    }
-    if (channel?.isThread()) {
-        if (!appPermissions.has(PermissionFlagsBits.SendMessagesInThreads)) {
-            return "Il me manque la permission « Envoyer des messages dans les fils » ici.";
-        }
-    } else if (!appPermissions.has(PermissionFlagsBits.SendMessages)) {
-        return "Il me manque la permission « Envoyer des messages » dans ce salon.";
-    }
-    if (!appPermissions.has(PermissionFlagsBits.EmbedLinks)) {
-        return "Il me manque la permission « Intégrer des liens » dans ce salon.";
-    }
-    return null;
+    return getMissingPermission(interaction);
 }
 
 exports.run = async (client, interaction) => {

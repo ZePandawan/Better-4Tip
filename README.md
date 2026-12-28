@@ -57,10 +57,11 @@ node --env-file=src/.env src/app.js
 | `/ban` | Bans a member with a reason, sent to them in a private message, and saves it. Also accepts the ID of someone who left the server, without the private message (you and the bot both need the "Ban Members" permission) |
 | `/infractions` | Shows the sanction history of a member, visible only to you. Also accepts the ID of someone who left the server (requires the "Timeout Members" permission) |
 | `/clear` | Deletes the last messages of the channel, 100 at most and none older than 14 days (you and the bot both need the "Manage Messages" permission) |
-| `/config` | Shows, changes or clears the server settings (log channel, welcome channel, ticket category, staff role), visible only to you (requires the "Manage Server" permission) |
+| `/config` | Shows, changes or clears the server settings (log channel, welcome channel, event channel, ticket category, staff role), visible only to you (requires the "Manage Server" permission) |
 | `/remind` | Schedules a reminder after a duration (`/remind dans`) or at a given date and time, Paris time (`/remind date`), 365 days ahead at most: the bot mentions you in the same channel when it is due (the bot needs the "View Channel", "Send Messages" and "Embed Links" permissions there) |
+| `/event` | Posts an event with a title, a date and time (Paris time), and optionally a description and a number of places. Members register and unregister with buttons until it starts, and the bot then mentions them in the event channel set with `/config`, or in the channel of the event if none is set. The organizer, or anyone with the "Manage Events" permission, can cancel it, which mentions the members registered |
 
-To add a command, create a file in `src/commands` that exports `data` (its name and description) and `run`. `/help` picks it up automatically.
+To add a command, create a file in `src/commands` that exports `data` (its name and description) and `run`. `/help` picks it up automatically. If its messages have buttons that must survive a restart of the bot, start their custom ID with the command name (`event:join:12`) and also export `runComponent`, which receives them.
 
 ## Prisma
 
@@ -71,8 +72,10 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 | `Guild` | Settings of each Discord server |
 | `Infraction` | Sanction history (warn, timeout, kick, ban) |
 | `Reminder` | Scheduled reminders |
+| `Event` | Events (a cancelled event is deleted) |
+| `EventEntry` | Members registered to each event |
 
-`/warn`, `/timeout`, `/kick` and `/ban` write to `Infraction`, and create the `Guild` row if it is missing. `/infractions` reads this history. `/config` reads and writes the settings in `Guild`, but no other command uses them yet. `/remind` writes to `Reminder`, and `src/services/reminders.js` checks this table every 10 seconds to send the reminders that are due, including those missed while the bot was off.
+`/warn`, `/timeout`, `/kick` and `/ban` write to `Infraction`, and create the `Guild` row if it is missing. `/infractions` reads this history. `/config` reads and writes the settings in `Guild`, and only `/event` uses them for now. `/remind` writes to `Reminder`, and `src/services/reminders.js` checks this table every 10 seconds to send the reminders that are due, including those missed while the bot was off. `/event` writes to `Event` and `EventEntry`, and `src/services/events.js` checks these tables every 10 seconds to mention the members registered to the events that have started.
 
 ### Interesting commands
 

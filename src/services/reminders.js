@@ -1,5 +1,6 @@
-const { DiscordAPIError, EmbedBuilder, TimestampStyles, time } = require("discord.js");
+const { EmbedBuilder, TimestampStyles, time } = require("discord.js");
 const prisma = require("./database");
+const isPermanentError = require("../utils/isPermanentError");
 const writeLogs = require("../utils/writeLogs");
 
 const CHECK_INTERVAL = 10 * 1000;
@@ -7,11 +8,6 @@ const LATE_AFTER = 60 * 1000; // Beyond this, the reminder also shows when it wa
 
 // Handled reminders not yet marked as sent in the database, so a failed update never posts them twice
 const handled = new Set();
-
-// Deleted channel, missing permission...: trying again would fail the same way
-function isPermanent(error) {
-    return error instanceof DiscordAPIError && [400, 403, 404].includes(error.status);
-}
 
 async function postReminder(client, { channelId, userId, message, remindAt }) {
     const channel = await client.channels.fetch(channelId);
@@ -44,7 +40,7 @@ async function sendDueReminders(client) {
                     await postReminder(client, reminder);
                 } catch (error) {
                     // Any other error (network, Discord outage) leaves the reminder for the next check
-                    if (!isPermanent(error)) throw error;
+                    if (!isPermanentError(error)) throw error;
                     writeLogs(`WARNING reminder ${id} abandoned: ${error.stack || error}`);
                 }
                 handled.add(id);

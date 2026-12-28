@@ -3,6 +3,7 @@ const token = process.env.DISCORD_TOKEN;
 const fs = require("node:fs");
 const writeLogs = require("./utils/writeLogs")
 const startReminders = require("./services/reminders");
+const startEvents = require("./services/events");
 const client = new Client({ intents: [GatewayIntentBits.Guilds]});
 
 // --------------------------------------------------------------------
@@ -23,6 +24,7 @@ client.once(Events.ClientReady, (readyClient) => {
     console.log(`Bot logged in as ${readyClient.user.tag} at ${new Date().toLocaleTimeString()}`);
     writeLogs(`Bot logged in as ${readyClient.user.tag}`);
     startReminders(readyClient);
+    startEvents(readyClient);
 });
 // --------------------------------------------------------------------
 
@@ -49,6 +51,13 @@ process.on('uncaughtException', (error) => {
 // Run the command if command exists on client.commands
 // --------------------------------------------------------------------
 client.on('interactionCreate', async interaction => {
+    // Buttons and forms whose ID starts with a command name, such as "event:join:12", go to that command
+    if (interaction.isMessageComponent() || interaction.isModalSubmit()) {
+        const command = client.commands.get(interaction.customId.split(':')[0]);
+        command?.runComponent?.(client, interaction).catch(console.error);
+        return;
+    }
+
     if (!interaction.isChatInputCommand()) return;
     const { commandName } = interaction;
 
