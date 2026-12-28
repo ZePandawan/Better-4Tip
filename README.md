@@ -58,6 +58,7 @@ node --env-file=src/.env src/app.js
 | `/infractions` | Shows the sanction history of a member, visible only to you. Also accepts the ID of someone who left the server (requires the "Timeout Members" permission) |
 | `/clear` | Deletes the last messages of the channel, 100 at most and none older than 14 days (you and the bot both need the "Manage Messages" permission) |
 | `/config` | Shows, changes or clears the server settings (log channel, welcome channel, ticket category, staff role), visible only to you (requires the "Manage Server" permission) |
+| `/remind` | Schedules a reminder after a duration (`/remind dans`) or at a given date and time, Paris time (`/remind date`), 365 days ahead at most: the bot mentions you in the same channel when it is due (the bot needs the "View Channel", "Send Messages" and "Embed Links" permissions there) |
 
 To add a command, create a file in `src/commands` that exports `data` (its name and description) and `run`. `/help` picks it up automatically.
 
@@ -71,7 +72,7 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 | `Infraction` | Sanction history (warn, timeout, kick, ban) |
 | `Reminder` | Scheduled reminders |
 
-`/warn`, `/timeout`, `/kick` and `/ban` write to `Infraction`, and create the `Guild` row if it is missing. `/infractions` reads this history. `/config` reads and writes the settings in `Guild`, but no other command uses them yet. No command uses `Reminder` yet.
+`/warn`, `/timeout`, `/kick` and `/ban` write to `Infraction`, and create the `Guild` row if it is missing. `/infractions` reads this history. `/config` reads and writes the settings in `Guild`, but no other command uses them yet. `/remind` writes to `Reminder`, and `src/services/reminders.js` checks this table every 10 seconds to send the reminders that are due, including those missed while the bot was off.
 
 ### Interesting commands
 

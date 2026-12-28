@@ -2,6 +2,7 @@ const {Client, Events, GatewayIntentBits, Collection} = require("discord.js");
 const token = process.env.DISCORD_TOKEN;
 const fs = require("node:fs");
 const writeLogs = require("./utils/writeLogs")
+const startReminders = require("./services/reminders");
 const client = new Client({ intents: [GatewayIntentBits.Guilds]});
 
 // --------------------------------------------------------------------
@@ -21,6 +22,7 @@ commandFiles.forEach(commandFile => {
 client.once(Events.ClientReady, (readyClient) => {
     console.log(`Bot logged in as ${readyClient.user.tag} at ${new Date().toLocaleTimeString()}`);
     writeLogs(`Bot logged in as ${readyClient.user.tag}`);
+    startReminders(readyClient);
 });
 // --------------------------------------------------------------------
 
