@@ -62,6 +62,8 @@ node --env-file=src/.env src/app.js
 | `/event` | Posts an event with a title, a date and time (Paris time), and optionally a description and a number of places. Members register and unregister with buttons until it starts, and the bot then mentions them in the event channel set with `/config`, or in the channel of the event if none is set. The organizer, or anyone with the "Manage Events" permission, can cancel it, which mentions the members registered |
 | `/tips` | Shows the Tips balance of a member (`/tips solde`), gives you a daily gift from midnight Paris time (`/tips quotidien`: 200 Tips, plus 50 for each day in a row, up to 500), gives Tips to a member (`/tips donner`) or shows the 10 richest members (`/tips classement`). Everyone starts with 1,000 Tips on each server |
 | `/stats` | Shows the game statistics and the achievements of a member |
+| `/profil` | Shows the level, XP, rank, messages and voice time of a member. A message gives 15 to 25 XP, once per minute at most, and each minute in voice gives 10 XP, with someone else in the channel and without being deafened |
+| `/classement` | Shows the 10 members with the most XP, and your place |
 | `/boutique` | Opens the shop, visible only to you: roles, name colors and card backs for the blackjack tables (for the roles and colors, the bot needs the "Manage Roles" permission and a role above the ones it gives) |
 | `/boutique-gestion` | Puts a role on sale, changes its price (`vendre`) or withdraws it (`retirer`), 25 roles at most. Roles with sensitive permissions, on the server or in a channel, are refused (requires the "Manage Roles" permission) |
 | `/blackjack` | Plays a blackjack game against the dealer for 10 to 1,000 Tips, with hit, stand, double, split and insurance. Two optional side bets of 10 to 500 Tips each: `paire` (Perfect Pairs) and `21-plus-3` (poker hand with the dealer's card). Without a move for 5 minutes, the bot stands for you |
@@ -91,6 +93,7 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 | `ScratchCard` | Last scratch card of each member, per server |
 | `GameStats` | Statistics of each member, per server and game |
 | `Achievement` | Achievements unlocked by each member |
+| `MemberXp` | XP, messages and voice time of each member, per server |
 | `Purchase` | What each member bought in the shop |
 | `ShopRole` | Roles on sale |
 | `ColorRole` | Roles created by the bot for the name colors |
@@ -107,10 +110,14 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 
 `/boutique` takes the Tips and saves the purchase together, then gives the role. If Discord refuses it, the purchase is cancelled and the Tips are given back. A color role is created the first time someone buys it. The statistics and the achievements are saved in the same transaction as the winnings.
 
+`src/services/xp.js` counts each message in `MemberXp` as it arrives (the bot doesn't read its content), and looks at who is in voice every minute, so a restart of the bot loses one minute at most. The AFK channel doesn't count.
+
 ### Tips and games
 
 - `src/config/currency.js`: name of the currency, starting balance, daily gift and its bonus. After renaming it, register the slash commands again
 - `src/config/shop.js`: names and prices of the colors and card backs
+- `src/config/xp.js`: XP given by the messages and the voice channels, and the cost of each level
+- `src/profile/card.js`: drawing of the profile
 - `src/services/achievements.js`: list of the achievements
 - `src/games/blackjack/rules.js`: rules, side bets and bet limits. After a change of the side bets, `node -p "require('./src/games/blackjack/rules').getSideReturn('pair')"` (or `'trio'`) gives the share they give back in the long run, which must stay below 1
 - `src/games/blackjack/table.js`: drawing of the table and the cards

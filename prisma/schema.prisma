@@ -29,6 +29,7 @@ model Guild {
   purchases    Purchase[]
   shopRoles    ShopRole[]
   colorRoles   ColorRole[]
+  memberXp     MemberXp[]
 }
 
 model Infraction {
@@ -212,6 +213,21 @@ model GameStats {
   guild           Guild  @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
   @@id([guildId, userId, game])
+}
+
+// Activity of each member, updated by src/services/xp.js. The level is computed from the XP
+model MemberXp {
+  guildId      String
+  userId       String
+  xp           Int    @default(0) // messageXp + voiceXp
+  messages     Int    @default(0) // All of them, even those that gave no XP
+  messageXp    Int    @default(0)
+  voiceMinutes Int    @default(0) // All of them, even those that gave no XP
+  voiceXp      Int    @default(0)
+  guild        Guild  @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@id([guildId, userId])
+  @@index([guildId, xp])
 }
 
 model Achievement {

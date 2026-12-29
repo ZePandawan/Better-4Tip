@@ -1,14 +1,12 @@
-const { SlashCommandBuilder, EmbedBuilder, InteractionContextType, MessageFlags, escapeMarkdown } = require("discord.js");
+const { SlashCommandBuilder, EmbedBuilder, InteractionContextType, MessageFlags } = require("discord.js");
 const currency = require("../config/currency");
 const prisma = require("../services/database");
 const { describeUnlocked } = require("../services/achievements");
 const { claimDaily, getWallet, give, listWallets } = require("../services/wallet");
+const { describeRanking } = require("../utils/rankMembers");
 const writeLogs = require("../utils/writeLogs");
 
 const COLOR = "#e8b64c";
-const MAX_RANKS = 10;
-const MAX_FETCHED = 100; // Discord's limit for one request
-const MEDALS = ['🥇', '🥈', '🥉'];
 
 exports.data = new SlashCommandBuilder()
     .setName(currency.plural.toLowerCase())
@@ -107,31 +105,13 @@ async function donate(interaction) {
 async function showRanking(interaction) {
     const { guild, guildId, user } = interaction;
     await interaction.deferReply();
-    let wallets = await listWallets(guildId);
-
-    // The members who left keep their wallet, but not their rank
-    const top = wallets.slice(0, MAX_FETCHED).map(({ userId }) => userId);
-    let members = null;
-    try {
-        if (top.length > 0) members = await guild.members.fetch({ user: top });
-    } catch (error) {
-        writeLogs(`WARNING /${interaction.commandName} classement: ${error.stack || error}`);
-    }
-    if (members) wallets = wallets.filter(({ userId }, i) => i >= MAX_FETCHED || members.has(userId));
-
-    const describe = ({ userId, balance }, i) => {
-        const name = members?.has(userId) ? escapeMarkdown(members.get(userId).displayName) : `<@${userId}>`;
-        return `${MEDALS[i] ?? `**${i + 1}.**`} ${name} · **${currency.format(balance)}**`;
-    };
-    const lines = wallets.slice(0, MAX_RANKS).map(describe);
-    const rank = wallets.findIndex(({ userId }) => userId === user.id);
-    if (rank >= MAX_RANKS) lines.push('', `Ta place : ${describe(wallets[rank], rank)}`);
+    const ranking = await describeRanking(guild, await listWallets(guildId), user.id, ({ balance }) => `**${currency.format(balance)}**`);
 
     const embed = new EmbedBuilder()
         .setColor(COLOR)
         .setAuthor({ name: guild.name, iconURL: guild.iconURL() ?? undefined })
         .setTitle(`🏆 Les plus riches en ${currency.plural}`)
-        .setDescription(lines.join('\n') || `Personne n'a encore de ${currency.plural}. Commence avec \`/${interaction.commandName} quotidien\`.`);
+        .setDescription(ranking || `Personne n'a encore de ${currency.plural}. Commence avec \`/${interaction.commandName} quotidien\`.`);
     await interaction.editReply({ embeds: [embed] });
 }
 

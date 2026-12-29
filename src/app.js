@@ -8,7 +8,9 @@ const { startBlackjack } = require("./services/blackjack");
 const { startRoulette } = require("./services/roulette");
 const { startSlots } = require("./services/slots");
 const { startScratch } = require("./services/scratch");
-const client = new Client({ intents: [GatewayIntentBits.Guilds]});
+const { startXp } = require("./services/xp");
+// The messages and the voice states are only used to count the XP
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.GuildVoiceStates]});
 
 // --------------------------------------------------------------------
 // Initialize bot's commands
@@ -33,6 +35,7 @@ client.once(Events.ClientReady, (readyClient) => {
     startRoulette(readyClient);
     startSlots(readyClient);
     startScratch(readyClient);
+    startXp(readyClient);
 });
 // --------------------------------------------------------------------
 
