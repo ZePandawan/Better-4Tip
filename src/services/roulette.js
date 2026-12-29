@@ -1,6 +1,7 @@
 const { randomInt } = require("node:crypto");
 const { setTimeout: sleep } = require("node:timers/promises");
 const prisma = require("./database");
+const { recordGame } = require("./achievements");
 const { getWallet, moveMoney } = require("./wallet");
 const { buildSpinMessage, buildTableMessage } = require("../games/roulette/message");
 const { DEFAULT_CHIP, MAX_PLAYERS, MAX_STAKE, getPayout, getStake } = require("../games/roulette/rules");
@@ -20,7 +21,12 @@ const getSpinAt = () => new Date(Date.now() + BETTING_TIME);
 async function readTable(tx, where) {
     const row = await tx.rouletteTable.findUnique({ where, include: { players: true } });
     if (!row) return null;
-    const members = row.players.map(player => ({ ...player, bets: JSON.parse(player.bets), lastBets: JSON.parse(player.lastBets) }));
+    const members = row.players.map(player => ({
+        ...player,
+        bets: JSON.parse(player.bets),
+        lastBets: JSON.parse(player.lastBets),
+        unlocked: JSON.parse(player.unlocked),
+    }));
     const players = members.filter(({ bets }) => getStake(bets) > 0).sort((a, b) => a.seat - b.seat);
     return { ...row, history: JSON.parse(row.history), members, players };
 }
@@ -30,7 +36,7 @@ async function startRound(tx, { id, round, players }) {
     for (const { userId, bets } of players) {
         await tx.roulettePlayer.update({
             where: { tableId_userId: { tableId: id, userId } },
-            data: { bets: '{}', lastBets: JSON.stringify(bets), isReady: false },
+            data: { bets: '{}', lastBets: JSON.stringify(bets), isReady: false, unlocked: '[]' },
         });
     }
     await tx.rouletteTable.update({ where: { id }, data: { round: round + 1, spinAt: null, result: null } });
@@ -166,6 +172,9 @@ async function spin(tx, { id, guildId, players, history }) {
     for (const { userId, bets } of players) {
         const payout = getPayout(bets, result);
         if (payout > 0) await moveMoney(tx, guildId, userId, payout);
+        const isHighlight = String(result) in bets; // A bet on this number alone
+        const unlocked = await recordGame(tx, { guildId, userId, game: 'roulette', stake: getStake(bets), payout, isHighlight });
+        await tx.roulettePlayer.update({ where: { tableId_userId: { tableId: id, userId } }, data: { unlocked: JSON.stringify(unlocked) } });
     }
 }
 

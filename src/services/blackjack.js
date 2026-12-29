@@ -1,5 +1,6 @@
 const { setTimeout: sleep } = require("node:timers/promises");
 const prisma = require("./database");
+const { recordGame } = require("./achievements");
 const { getWallet, moveMoney } = require("./wallet");
 const buildMessage = require("../games/blackjack/message");
 const rules = require("../games/blackjack/rules");
@@ -28,22 +29,39 @@ async function runAlone(guildId, userId, task) {
 
 const getExpiry = () => new Date(Date.now() + MOVE_TIMEOUT);
 
+// Adds the game to the statistics once it is over. The new achievements are saved with it, to be shown with the result
+async function recordResult(tx, game) {
+    if (!game.finished) return game;
+    const state = JSON.parse(game.state);
+    const unlocked = await recordGame(tx, {
+        guildId: game.guildId,
+        userId: game.userId,
+        game: 'blackjack',
+        stake: rules.getStake(state),
+        payout: rules.getTotalPayout(state),
+        isHighlight: rules.isNatural(state.hands[0]),
+    });
+    if (unlocked.length === 0) return game;
+    return tx.blackjackGame.update({ where: { id: game.id }, data: { state: JSON.stringify({ ...state, unlocked }) } });
+}
+
 // Takes the bet and deals the cards. Returns the game and the balance, or the balance alone if it is too low.
 // A member has one game at a time: if one is running, it is returned instead with `isResumed`
 function startGame({ guildId, userId, channelId, messageId = null, bet }) {
     return prisma.$transaction(async tx => {
-        const { balance } = await getWallet(tx, guildId, userId);
+        const { balance, cardBack } = await getWallet(tx, guildId, userId);
         const where = { guildId_userId: { guildId, userId } };
         const current = await tx.blackjackGame.findUnique({ where });
         if (current && !current.finished) return { game: current, balance, isResumed: true };
         if (balance < bet) return { game: null, balance };
 
-        const state = rules.createGame(bet);
+        const state = { ...rules.createGame(bet), cardBack };
         if (current) await tx.blackjackGame.delete({ where });
         const game = await tx.blackjackGame.create({
             data: { guildId, userId, channelId, messageId, bet, state: JSON.stringify(state), finished: state.phase === 'over', expiresAt: getExpiry() },
         });
-        return { game, balance: await moveMoney(tx, guildId, userId, rules.getTotalPayout(state) - bet), isResumed: false };
+        const newBalance = await moveMoney(tx, guildId, userId, rules.getTotalPayout(state) - bet);
+        return { game: await recordResult(tx, game), balance: newBalance, isResumed: false };
     });
 }
 
@@ -55,7 +73,8 @@ async function saveState(tx, game, previous, state) {
         where: { id },
         data: { state: JSON.stringify(state), version: version + 1, finished: state.phase === 'over', expiresAt: getExpiry() },
     });
-    return { game: updated, balance: await moveMoney(tx, guildId, userId, rules.getTotalPayout(state) - cost) };
+    const balance = await moveMoney(tx, guildId, userId, rules.getTotalPayout(state) - cost);
+    return { game: await recordResult(tx, updated), balance };
 }
 
 // Plays the move if the button is up to date and the member can pay for it. Returns the game as it is now

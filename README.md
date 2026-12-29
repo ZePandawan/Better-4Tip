@@ -60,7 +60,10 @@ node --env-file=src/.env src/app.js
 | `/config` | Shows, changes or clears the server settings (log channel, welcome channel, event channel, ticket category, staff role), visible only to you (requires the "Manage Server" permission) |
 | `/remind` | Schedules a reminder after a duration (`/remind dans`) or at a given date and time, Paris time (`/remind date`), 365 days ahead at most: the bot mentions you in the same channel when it is due (the bot needs the "View Channel", "Send Messages" and "Embed Links" permissions there) |
 | `/event` | Posts an event with a title, a date and time (Paris time), and optionally a description and a number of places. Members register and unregister with buttons until it starts, and the bot then mentions them in the event channel set with `/config`, or in the channel of the event if none is set. The organizer, or anyone with the "Manage Events" permission, can cancel it, which mentions the members registered |
-| `/tips` | Shows the Tips balance of a member (`/tips solde`), or gives you 200 Tips once a day, from midnight Paris time (`/tips quotidien`). Everyone starts with 1,000 Tips on each server |
+| `/tips` | Shows the Tips balance of a member (`/tips solde`), gives you a daily gift from midnight Paris time (`/tips quotidien`: 200 Tips, plus 50 for each day in a row, up to 500), gives Tips to a member (`/tips donner`) or shows the 10 richest members (`/tips classement`). Everyone starts with 1,000 Tips on each server |
+| `/stats` | Shows the game statistics and the achievements of a member |
+| `/boutique` | Opens the shop, visible only to you: roles, name colors and card backs for the blackjack tables (for the roles and colors, the bot needs the "Manage Roles" permission and a role above the ones it gives) |
+| `/boutique-gestion` | Puts a role on sale, changes its price (`vendre`) or withdraws it (`retirer`), 25 roles at most. Roles with sensitive permissions, on the server or in a channel, are refused (requires the "Manage Roles" permission) |
 | `/blackjack` | Plays a blackjack game against the dealer for 10 to 1,000 Tips, with hit, stand, double, split and insurance. Without a move for 5 minutes, the bot stands for you |
 | `/roulette` | Opens a roulette table in the channel, where up to 8 members bet 10 to 1,000 Tips each per round, on numbers or on the outside bets. The wheel spins 60 seconds after the first bet, or as soon as every member who bet has clicked "Lancer la roue" (the bot needs the "View Channel", "Send Messages", "Embed Links" and "Attach Files" permissions there) |
 
@@ -81,6 +84,11 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 | `BlackjackGame` | Last blackjack game of each member, per server |
 | `RouletteTable` | Roulette table of each channel, with its last numbers |
 | `RoulettePlayer` | Chips and bets of each member at a roulette table |
+| `GameStats` | Statistics of each member, per server and game |
+| `Achievement` | Achievements unlocked by each member |
+| `Purchase` | What each member bought in the shop |
+| `ShopRole` | Roles on sale |
+| `ColorRole` | Roles created by the bot for the name colors |
 
 `/warn`, `/timeout`, `/kick` and `/ban` write to `Infraction`, and create the `Guild` row if it is missing. `/infractions` reads this history. `/config` reads and writes the settings in `Guild`, and only `/event` uses them for now. `/remind` writes to `Reminder`, and `src/services/reminders.js` checks this table every 10 seconds to send the reminders that are due, including those missed while the bot was off. `/event` writes to `Event` and `EventEntry`, and `src/services/events.js` checks these tables every 10 seconds to mention the members registered to the events that have started.
 
@@ -88,11 +96,16 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 
 `/roulette` takes the bets from `Wallet` as soon as they are placed, and pays the winnings in the same transaction as the draw. `src/services/roulette.js` checks `RouletteTable` every second to spin the wheels that are due, and shows the results that a restart of the bot interrupted.
 
+`/boutique` takes the Tips and saves the purchase together, then gives the role. If Discord refuses it, the purchase is cancelled and the Tips are given back. A color role is created the first time someone buys it. The statistics and the achievements are saved in the same transaction as the winnings.
+
 ### Tips and games
 
-- `src/config/currency.js`: name of the currency, starting balance and daily gift. After renaming it, register the slash commands again
+- `src/config/currency.js`: name of the currency, starting balance, daily gift and its bonus. After renaming it, register the slash commands again
+- `src/config/shop.js`: names and prices of the colors and card backs
+- `src/services/achievements.js`: list of the achievements
 - `src/games/blackjack/rules.js`: rules and bet limits
 - `src/games/blackjack/table.js`: drawing of the table and the cards
+- `src/games/blackjack/backs.js`: drawing of the card backs
 - `src/games/roulette/rules.js`: bets, payouts, chips and bet limits
 - `src/games/roulette/table.js`: drawing of the table and the chips
 - `src/games/roulette/wheel.js` and `spin.js`: drawing of the wheel, and its animation
@@ -104,5 +117,6 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 | --- | --- |
 | `npx prisma studio` | Browse and edit the data in the browser |
 | `npx prisma migrate dev --name my_change` | Update the database after editing `prisma/schema.prisma` |
+| `npx prisma migrate deploy` | Apply the new migrations, without ever resetting the data |
 | `npx prisma generate` | Regenerate the client, after each schema change |
 | `npx prisma migrate status` | Check that the database is up to date |

@@ -1,5 +1,6 @@
 const { createCanvas } = require("@napi-rs/canvas");
 const { GOLD, INK, at, drawArcText, drawChip, drawFelt, drawPanda, drawPill, drawSuit, drawText, fillCircle, fillEllipse, roundRect } = require("../drawing");
+const drawCardBack = require("./backs");
 const { getTotal, isBlackjack, isBust, isNatural } = require("./rules");
 
 // Draws the table. The sizes are in pixels of a 1200 px wide image, which Discord shows at about half of that
@@ -159,40 +160,8 @@ function drawCardFace(ctx, card) {
     }
 }
 
-function drawCardBack(ctx) {
-    ctx.fillStyle = '#fffefa';
-    roundRect(ctx, 0, 0, 200, 280, 16);
-    ctx.fill();
-    ctx.save();
-    roundRect(ctx, 11, 11, 178, 258, 9);
-    ctx.clip();
-    const blue = ctx.createLinearGradient(0, 0, 200, 280);
-    blue.addColorStop(0, '#1b46e0');
-    blue.addColorStop(1, '#001673');
-    ctx.fillStyle = blue;
-    ctx.fillRect(0, 0, 200, 280);
-    ctx.strokeStyle = 'rgba(232, 182, 76, 0.45)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    for (let i = -280; i < 480; i += 22) {
-        ctx.moveTo(i, 0);
-        ctx.lineTo(i + 280, 280);
-        ctx.moveTo(i, 280);
-        ctx.lineTo(i + 280, 0);
-    }
-    ctx.stroke();
-    ctx.restore();
-    ctx.strokeStyle = GOLD;
-    ctx.lineWidth = 3;
-    roundRect(ctx, 11, 11, 178, 258, 9);
-    ctx.stroke();
-    fillCircle(ctx, 100, 140, 58, GOLD);
-    fillCircle(ctx, 100, 140, 53, '#001673');
-    at(ctx, 100, 144, () => drawPanda(ctx), { scale: 0.86 });
-}
-
 // Without a card, draws the back of one
-function drawCard(ctx, card, x, y, width) {
+function drawCard(ctx, card, x, y, width, cardBack) {
     at(ctx, x, y, () => {
         ctx.save();
         ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
@@ -204,7 +173,7 @@ function drawCard(ctx, card, x, y, width) {
         ctx.fill();
         ctx.restore();
         if (card) drawCardFace(ctx, card);
-        else drawCardBack(ctx);
+        else drawCardBack(ctx, cardBack);
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
         ctx.lineWidth = 1.5;
         roundRect(ctx, 0, 0, 200, 280, 16);
@@ -213,10 +182,10 @@ function drawCard(ctx, card, x, y, width) {
 }
 
 // Centered on x. The cards overlap, and more when they would not fit
-function drawCards(ctx, cards, x, y, cardWidth, maxWidth) {
+function drawCards(ctx, cards, x, y, cardWidth, maxWidth, cardBack) {
     const step = cards.length > 1 ? Math.min(cardWidth * 0.8, (maxWidth - cardWidth) / (cards.length - 1)) : 0;
     const width = cardWidth + step * (cards.length - 1);
-    cards.forEach((card, i) => drawCard(ctx, card, x - width / 2 + step * i, y, cardWidth));
+    cards.forEach((card, i) => drawCard(ctx, card, x - width / 2 + step * i, y, cardWidth, cardBack));
     return width;
 }
 
@@ -240,13 +209,13 @@ function describeTotal(cards, isBlackjackHand) {
 }
 
 // `shown` is the number of dealer cards face up. The results are only drawn with `withResults`
-function drawTable({ dealer, hands, active, phase, insurance }, { shown, withResults }) {
+function drawTable({ dealer, hands, active, phase, insurance, cardBack }, { shown, withResults }) {
     const canvas = createCanvas(WIDTH, HEIGHT);
     const ctx = canvas.getContext('2d');
     ctx.drawImage(getBackground(), 0, 0);
 
     const visible = dealer.slice(0, shown);
-    const dealerWidth = drawCards(ctx, shown === 1 ? [visible[0], null] : visible, WIDTH / 2, 62, 170, 700);
+    const dealerWidth = drawCards(ctx, shown === 1 ? [visible[0], null] : visible, WIDTH / 2, 62, 170, 700, cardBack);
     drawText(ctx, 'CROUPIER', WIDTH / 2 - dealerWidth / 2 - 30, 150, { font: '28px TableTitle', color: GOLD, align: 'right' });
     drawPill(ctx, describeTotal(visible, shown === 2 && isBlackjack(visible)), WIDTH / 2 - dealerWidth / 2 - 72, 200, {
         size: 34, color: '#ffffff', background: isBust(visible) ? '#d63a4a' : 'rgba(0, 0, 0, 0.7)',

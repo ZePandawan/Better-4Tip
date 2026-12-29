@@ -1,4 +1,5 @@
 const prisma = require("./database");
+const { unlockAchievements } = require("./achievements");
 const currency = require("../config/currency");
 
 const TIME_ZONE = 'Europe/Paris';
@@ -29,18 +30,70 @@ async function moveMoney(tx, guildId, userId, amount) {
     return balance;
 }
 
-// The gift comes back at midnight in Paris. Returns whether it was given, and the balance
+// Days in Paris, such as 2026-12-31
+const getToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: TIME_ZONE });
+function getDayBefore(day) {
+    const date = new Date(`${day}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() - 1);
+    return date.toISOString().slice(0, 10);
+}
+
+// Days in a row up to now: a missed day ends the series
+function getStreak({ lastDailyOn, dailyStreak }) {
+    const today = getToday();
+    if (lastDailyOn !== today && lastDailyOn !== getDayBefore(today)) return 0;
+    return Math.max(dailyStreak, 1); // The gifts from before the series existed have 0
+}
+
+const getDailyAmount = streak => Math.min(currency.dailyAmount + (streak - 1) * currency.dailyStreakBonus, currency.dailyMaxAmount);
+
+// The gift comes back at midnight in Paris. Returns the amount given (0 if it was already claimed), the balance,
+// the days in a row, the next amount and the new achievements
 function claimDaily(guildId, userId) {
-    const today = new Date().toLocaleDateString('sv-SE', { timeZone: TIME_ZONE }); // 2026-12-31
     return prisma.$transaction(async tx => {
-        const { balance, lastDailyOn } = await getWallet(tx, guildId, userId);
-        if (lastDailyOn === today) return { isGiven: false, balance };
-        const wallet = await tx.wallet.update({
+        const today = getToday();
+        const wallet = await getWallet(tx, guildId, userId);
+        const isClaimed = wallet.lastDailyOn === today;
+        const streak = isClaimed ? getStreak(wallet) : getStreak(wallet) + 1;
+        const nextAmount = getDailyAmount(streak + 1);
+        if (isClaimed) return { amount: 0, balance: wallet.balance, streak, nextAmount, unlocked: [] };
+
+        const amount = getDailyAmount(streak);
+        const { balance } = await tx.wallet.update({
             where: { guildId_userId: { guildId, userId } },
-            data: { balance: { increment: currency.dailyAmount }, lastDailyOn: today },
+            data: { balance: { increment: amount }, lastDailyOn: today, dailyStreak: streak },
         });
-        return { isGiven: true, balance: wallet.balance };
+        return { amount, balance, streak, nextAmount, unlocked: await unlockAchievements(tx, guildId, userId) };
     });
 }
 
-module.exports = { getWallet, moveMoney, claimDaily };
+// Moves the amount from one member to another. Returns whether it was given, the balance of the giver, and the new achievements of both
+function give(guildId, fromId, toId, amount) {
+    return prisma.$transaction(async tx => {
+        const { balance } = await getWallet(tx, guildId, fromId);
+        if (balance < amount) return { isGiven: false, balance };
+        await getWallet(tx, guildId, toId);
+        const wallet = await tx.wallet.update({
+            where: { guildId_userId: { guildId, userId: fromId } },
+            data: { balance: { decrement: amount }, donated: { increment: amount } },
+        });
+        await moveMoney(tx, guildId, toId, amount);
+        return {
+            isGiven: true,
+            balance: wallet.balance,
+            unlocked: await unlockAchievements(tx, guildId, fromId),
+            receiverUnlocked: await unlockAchievements(tx, guildId, toId),
+        };
+    });
+}
+
+// Every wallet of the server, the richest first
+function listWallets(guildId) {
+    return prisma.$transaction(tx => tx.wallet.findMany({
+        where: { guildId },
+        orderBy: [{ balance: 'desc' }, { userId: 'asc' }],
+        select: { userId: true, balance: true },
+    }));
+}
+
+module.exports = { claimDaily, getStreak, getWallet, give, listWallets, moveMoney };

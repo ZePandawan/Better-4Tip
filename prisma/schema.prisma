@@ -15,12 +15,17 @@ model Guild {
   staffRoleId      String?
   createdAt        DateTime @default(now())
 
-  infractions Infraction[]
-  reminders   Reminder[]
-  events      Event[]
-  wallets     Wallet[]
-  blackjack   BlackjackGame[]
-  roulette    RouletteTable[]
+  infractions  Infraction[]
+  reminders    Reminder[]
+  events       Event[]
+  wallets      Wallet[]
+  blackjack    BlackjackGame[]
+  roulette     RouletteTable[]
+  stats        GameStats[]
+  achievements Achievement[]
+  purchases    Purchase[]
+  shopRoles    ShopRole[]
+  colorRoles   ColorRole[]
 }
 
 model Infraction {
@@ -81,9 +86,13 @@ model Wallet {
   userId      String
   balance     Int
   lastDailyOn String? // Day of the last daily gift in Paris, such as 2026-12-31
+  dailyStreak Int     @default(0) // Days in a row with a daily gift, up to lastDailyOn
+  donated     Int     @default(0) // Total given to other members
+  cardBack    String? // Key of src/config/shop.js. The classic one when empty
   guild       Guild   @relation(fields: [guildId], references: [id], onDelete: Cascade)
 
   @@id([guildId, userId])
+  @@index([guildId, balance])
 }
 
 // The last game of each member: the next one replaces it
@@ -131,7 +140,69 @@ model RoulettePlayer {
   bets     String        @default("{}") // JSON of the amount by bet, already taken from the wallet
   lastBets String        @default("{}") // Bets of the previous round played, to place them again
   isReady  Boolean       @default(false)
+  unlocked String        @default("[]") // JSON of the achievements unlocked by the last spin, shown with its result
   table    RouletteTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
 
   @@id([tableId, userId])
+}
+
+// Updated in the same transaction as the winnings
+model GameStats {
+  guildId         String
+  userId          String
+  game            String // blackjack or roulette
+  played          Int    @default(0)
+  won             Int    @default(0) // Games that ended with a profit
+  staked          Int    @default(0)
+  paid            Int    @default(0) // What came back, bets included
+  biggestWin      Int    @default(0) // Best profit in one game
+  winStreak       Int    @default(0) // Wins in a row, up to now
+  bestWinStreak   Int    @default(0)
+  highlights      Int    @default(0) // Blackjacks at blackjack, single numbers hit at roulette
+  highlightStreak Int    @default(0) // The same, in a row, up to now
+  guild           Guild  @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@id([guildId, userId, game])
+}
+
+model Achievement {
+  guildId    String
+  userId     String
+  key        String // Key of src/services/achievements.js
+  unlockedAt DateTime @default(now())
+  guild      Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@id([guildId, userId, key])
+}
+
+// What a member owns, whether they are using it or not
+model Purchase {
+  guildId   String
+  userId    String
+  item      String // back-<key>, color-<key> or role-<Discord ID>
+  price     Int
+  createdAt DateTime @default(now())
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@id([guildId, userId, item])
+}
+
+// Roles put on sale by the staff
+model ShopRole {
+  roleId  String @id // ID Discord
+  guildId String
+  price   Int
+  guild   Guild  @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@index([guildId])
+}
+
+// Roles created by the bot for the name colors, on the first sale of each one
+model ColorRole {
+  guildId String
+  color   String // Key of src/config/shop.js
+  roleId  String
+  guild   Guild  @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@id([guildId, color])
 }

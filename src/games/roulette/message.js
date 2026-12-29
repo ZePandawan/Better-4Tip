@@ -1,5 +1,6 @@
 const { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, LabelBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, MessageFlags, ModalBuilder, StringSelectMenuBuilder, TextDisplayBuilder, TextInputBuilder, TextInputStyle, TimestampStyles, time } = require("discord.js");
 const currency = require("../../config/currency");
+const { describeUnlocked } = require("../../services/achievements");
 const { BETS, CHIPS, MAX_STAKE, MIN_BET, describeResult, getColor, getPayout, getStake, isWinning } = require("./rules");
 const { SEATS, drawTable } = require("./table");
 
@@ -23,13 +24,13 @@ function listBets(bets, result) {
     return listed.join(', ') + (hidden > 0 ? ` et ${hidden} autre${hidden > 1 ? 's' : ''}` : '');
 }
 
-function describePlayer({ userId, seat, bets, isReady, balance }, result) {
+function describePlayer({ userId, seat, bets, isReady, balance, unlocked }, result) {
     const stake = getStake(bets);
     const name = `${SEATS[seat].emoji} <@${userId}>`;
     if (result === null) return `${name} · **${currency.format(stake)}**${isReady ? ' · prêt ✅' : ''}\n-# ${listBets(bets, null)}`;
     const profit = getPayout(bets, result) - stake;
     const outcome = profit === 0 ? 'mise récupérée' : `${profit > 0 ? '+' : '-'}${currency.format(Math.abs(profit))}`;
-    return `${name} · **${outcome}** · solde ${currency.format(balance)}\n-# ${listBets(bets, result)}`;
+    return [`${name} · **${outcome}** · solde ${currency.format(balance)}`, `-# ${listBets(bets, result)}`, describeUnlocked(unlocked)].filter(Boolean).join('\n');
 }
 
 const button = (customId, label, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(customId).setLabel(label).setStyle(style);

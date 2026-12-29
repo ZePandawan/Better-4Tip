@@ -1,5 +1,6 @@
 const { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, MessageFlags, TextDisplayBuilder } = require("discord.js");
 const currency = require("../../config/currency");
+const { describeUnlocked } = require("../../services/achievements");
 const drawTable = require("./table");
 const { getMoves, getStake, getTotal, getTotalPayout, isBlackjack } = require("./rules");
 
@@ -71,6 +72,7 @@ async function buildMessage(game, balance, shown = null) {
     details.push(`Solde : **${currency.format(balance - (isRevealing ? getTotalPayout(state) : 0))}**`);
     const notes = [];
     if (state.isAbandoned && !isRevealing) notes.push('-# Sans réponse de ta part, tu es resté sur tes cartes.');
+    if (state.unlocked && !isRevealing) notes.push(describeUnlocked(state.unlocked));
 
     const container = new ContainerBuilder()
         .setAccentColor(color)
