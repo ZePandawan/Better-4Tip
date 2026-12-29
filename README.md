@@ -66,6 +66,7 @@ node --env-file=src/.env src/app.js
 | `/boutique-gestion` | Puts a role on sale, changes its price (`vendre`) or withdraws it (`retirer`), 25 roles at most. Roles with sensitive permissions, on the server or in a channel, are refused (requires the "Manage Roles" permission) |
 | `/blackjack` | Plays a blackjack game against the dealer for 10 to 1,000 Tips, with hit, stand, double, split and insurance. Without a move for 5 minutes, the bot stands for you |
 | `/roulette` | Opens a roulette table in the channel, where up to 8 members bet 10 to 1,000 Tips each per round, on numbers or on the outside bets. The wheel spins 60 seconds after the first bet, or as soon as every member who bet has clicked "Lancer la roue" (the bot needs the "View Channel", "Send Messages", "Embed Links" and "Attach Files" permissions there) |
+| `/machine-a-sous` | Spins a slot machine for 10 to 1,000 Tips. Three pandas also win a share of the jackpot of the server, in proportion to the bet (all of it for 1,000 Tips). The jackpot grows with 10% of the lost bets |
 
 To add a command, create a file in `src/commands` that exports `data` (its name and description) and `run`. `/help` picks it up automatically. If its messages have buttons that must survive a restart of the bot, start their custom ID with the command name (`event:join:12`) and also export `runComponent`, which receives them.
 
@@ -84,6 +85,8 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 | `BlackjackGame` | Last blackjack game of each member, per server |
 | `RouletteTable` | Roulette table of each channel, with its last numbers |
 | `RoulettePlayer` | Chips and bets of each member at a roulette table |
+| `SlotJackpot` | Jackpot of the slot machine, per server |
+| `SlotSpin` | Slot machine spins whose result is not shown yet |
 | `GameStats` | Statistics of each member, per server and game |
 | `Achievement` | Achievements unlocked by each member |
 | `Purchase` | What each member bought in the shop |
@@ -95,6 +98,8 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 `/tips` and `/blackjack` move Tips in `Wallet` through `src/services/wallet.js`, always in a transaction. `/blackjack` saves each move in `BlackjackGame`, so a game continues after a restart of the bot, and `src/services/blackjack.js` checks this table every 10 seconds to finish the abandoned games.
 
 `/roulette` takes the bets from `Wallet` as soon as they are placed, and pays the winnings in the same transaction as the draw. `src/services/roulette.js` checks `RouletteTable` every second to spin the wheels that are due, and shows the results that a restart of the bot interrupted.
+
+`/machine-a-sous` takes the bet, draws the reels, pays the winnings and updates the jackpot in one transaction, before the animation. `src/services/slots.js` checks `SlotSpin` every 10 seconds to show the results that a restart of the bot interrupted.
 
 `/boutique` takes the Tips and saves the purchase together, then gives the role. If Discord refuses it, the purchase is cancelled and the Tips are given back. A color role is created the first time someone buys it. The statistics and the achievements are saved in the same transaction as the winnings.
 
@@ -109,6 +114,8 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 - `src/games/roulette/rules.js`: bets, payouts, chips and bet limits
 - `src/games/roulette/table.js`: drawing of the table and the chips
 - `src/games/roulette/wheel.js` and `spin.js`: drawing of the wheel, and its animation
+- `src/games/slots/rules.js`: reels, payouts, jackpot and bet limits. The machine gives back 95% of the bets in the long run: after a change, `node -p "require('./src/games/slots/rules').getReturn()"` gives the new rate, whose sum must stay below 1
+- `src/games/slots/machine.js`, `symbols.js` and `spin.js`: drawing of the machine and its symbols, and its animation
 - `src/games/drawing.js`: what the drawings of all the games share (fonts, cloth, chips, panda)
 
 ### Interesting commands

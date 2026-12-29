@@ -6,6 +6,7 @@ const startReminders = require("./services/reminders");
 const startEvents = require("./services/events");
 const { startBlackjack } = require("./services/blackjack");
 const { startRoulette } = require("./services/roulette");
+const { startSlots } = require("./services/slots");
 const client = new Client({ intents: [GatewayIntentBits.Guilds]});
 
 // --------------------------------------------------------------------
@@ -29,6 +30,7 @@ client.once(Events.ClientReady, (readyClient) => {
     startEvents(readyClient);
     startBlackjack(readyClient);
     startRoulette(readyClient);
+    startSlots(readyClient);
 });
 // --------------------------------------------------------------------
 

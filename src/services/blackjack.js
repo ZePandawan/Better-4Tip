@@ -5,27 +5,15 @@ const { getWallet, moveMoney } = require("./wallet");
 const buildMessage = require("../games/blackjack/message");
 const rules = require("../games/blackjack/rules");
 const isPermanentError = require("../utils/isPermanentError");
+const runOnce = require("../utils/runAlone");
 const writeLogs = require("../utils/writeLogs");
 
 const CHECK_INTERVAL = 10 * 1000;
 const MOVE_TIMEOUT = 5 * 60 * 1000;
 const REVEAL_DELAY = 1000;
 
-// Members whose game is being played or displayed, so two quick clicks never mix
-const busy = new Set();
-
-// Runs the task and returns true, or returns false if the member already has one running
-async function runAlone(guildId, userId, task) {
-    const key = `${guildId}:${userId}`;
-    if (busy.has(key)) return false;
-    busy.add(key);
-    try {
-        await task();
-    } finally {
-        busy.delete(key);
-    }
-    return true;
-}
+// A member has one game played or displayed at a time, so two quick clicks never mix. Returns false if one is already running
+const runAlone = (guildId, userId, task) => runOnce(`blackjack:${guildId}:${userId}`, task);
 
 const getExpiry = () => new Date(Date.now() + MOVE_TIMEOUT);
 

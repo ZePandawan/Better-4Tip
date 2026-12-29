@@ -8,6 +8,7 @@ const writeLogs = require("../utils/writeLogs");
 const GAMES = [
     { key: 'blackjack', name: '🃏 Blackjack', highlights: 'Blackjacks' },
     { key: 'roulette', name: '🎡 Roulette', highlights: 'Numéros pleins gagnés' },
+    { key: 'slots', name: '🎰 Machine à sous', highlights: 'Jackpots' },
 ];
 
 exports.data = new SlashCommandBuilder()
