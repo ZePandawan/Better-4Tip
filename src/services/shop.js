@@ -4,6 +4,7 @@ const { CARD_BACKS, COLORS } = require("../config/shop");
 const prisma = require("./database");
 const { unlockAchievements } = require("./achievements");
 const { getWallet, moveMoney } = require("./wallet");
+const findLoan = require("../utils/findLoan");
 const getRoleRefusal = require("../utils/getRoleRefusal");
 const writeLogs = require("../utils/writeLogs");
 
@@ -195,6 +196,10 @@ function pay(guildId, userId, { item, price }) {
         if (type === 'role') {
             const row = await tx.shopRole.findUnique({ where: { roleId: key } });
             if (row?.price !== price) throw new ShopError("Ce rôle vient de changer de prix ou n'est plus en vente.");
+        }
+        const loan = await findLoan(tx, guildId, userId);
+        if (loan && loan.dueAt <= new Date()) {
+            throw new ShopError(`Ton prêt est en retard : rembourse d'abord **${currency.format(loan.remaining)}** à la banque avec \`/banque rembourser\`.`);
         }
         if (balance < price) throw new ShopError(`Tu n'as pas assez : ton solde est de **${currency.format(balance)}**.`);
         await tx.purchase.create({ data: { guildId, userId, item, price } });

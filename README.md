@@ -61,6 +61,7 @@ node --env-file=src/.env src/app.js
 | `/remind` | Schedules a reminder after a duration (`/remind dans`) or at a given date and time, Paris time (`/remind date`), 365 days ahead at most: the bot mentions you in the same channel when it is due (the bot needs the "View Channel", "Send Messages" and "Embed Links" permissions there) |
 | `/event` | Posts an event with a title, a date and time (Paris time), and optionally a description and a number of places. Members register and unregister with buttons until it starts, and the bot then mentions them in the event channel set with `/config`, or in the channel of the event if none is set. The organizer, or anyone with the "Manage Events" permission, can cancel it, which mentions the members registered |
 | `/tips` | Shows the Tips balance of a member (`/tips solde`), gives you a daily gift from midnight Paris time (`/tips quotidien`: 200 Tips, plus 50 for each day in a row, up to 500), gives Tips to a member (`/tips donner`) or shows the 10 richest members (`/tips classement`). Everyone starts with 1,000 Tips on each server |
+| `/banque` | Borrows 100 to 5,000 Tips from the bank (`/banque emprunter`), to repay within 7 days with 10% interest, in one or several times (`/banque rembourser`), and shows your loan and the terms (`/banque pret`). One loan at a time, and no gifts to other members until it is repaid. When it is late, the bank takes what is owed from the balance, then again each day with a penalty of 5% of the amount borrowed (50% at most), and the shop is closed. The bot mentions you in the channel where you borrowed one day before the end and when it takes your Tips (it needs the "View Channel", "Send Messages" and "Embed Links" permissions there) |
 | `/stats` | Shows the game statistics and the achievements of a member |
 | `/profil` | Shows the level, XP, rank, messages and voice time of a member. A message gives 15 to 25 XP, once per minute at most, and each minute in voice gives 10 XP, with someone else in the channel and without being deafened |
 | `/classement` | Shows the 10 members with the most XP, and your place |
@@ -85,6 +86,7 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 | `Event` | Events (a cancelled event is deleted) |
 | `EventEntry` | Members registered to each event |
 | `Wallet` | Tips balance of each member, per server |
+| `Loan` | Last loan of each member at the bank, per server |
 | `BlackjackGame` | Last blackjack game of each member, per server |
 | `RouletteTable` | Roulette table of each channel, with its last numbers |
 | `RoulettePlayer` | Chips and bets of each member at a roulette table |
@@ -102,6 +104,8 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 
 `/tips` and `/blackjack` move Tips in `Wallet` through `src/services/wallet.js`, always in a transaction. `/blackjack` saves each move in `BlackjackGame`, so a game continues after a restart of the bot, and `src/services/blackjack.js` checks this table every 10 seconds to finish the abandoned games.
 
+`/banque` writes to `Loan`, and `src/services/bank.js` checks this table every minute to remind the members, and to take what is owed when a loan is late. The ranking of `/tips classement` deducts the debts.
+
 `/roulette` takes the bets from `Wallet` as soon as they are placed, and pays the winnings in the same transaction as the draw. `src/services/roulette.js` checks `RouletteTable` every second to spin the wheels that are due, and shows the results that a restart of the bot interrupted.
 
 `/machine-a-sous` takes the bet, draws the reels, pays the winnings and updates the jackpot in one transaction, before the animation. `src/services/slots.js` checks `SlotSpin` every 10 seconds to show the results that a restart of the bot interrupted.
@@ -115,6 +119,7 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 ### Tips and games
 
 - `src/config/currency.js`: name of the currency, starting balance, daily gift and its bonus. After renaming it, register the slash commands again
+- `src/config/bank.js`: limits, interest, duration and penalties of the loans. After a change, register the slash commands again
 - `src/config/shop.js`: names and prices of the colors and card backs
 - `src/config/xp.js`: XP given by the messages and the voice channels, and the cost of each level
 - `src/profile/card.js`: drawing of the profile

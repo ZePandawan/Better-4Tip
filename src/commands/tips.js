@@ -1,6 +1,7 @@
 const { SlashCommandBuilder, EmbedBuilder, InteractionContextType, MessageFlags } = require("discord.js");
 const currency = require("../config/currency");
 const prisma = require("../services/database");
+const findLoan = require("../utils/findLoan");
 const { describeUnlocked } = require("../services/achievements");
 const { claimDaily, getWallet, give, listWallets } = require("../services/wallet");
 const { describeRanking } = require("../utils/rankMembers");
@@ -49,8 +50,13 @@ async function showBalance(interaction) {
         await replyPrivately(interaction, `Les bots n'ont pas de ${currency.plural}.`);
         return;
     }
-    const { balance } = await prisma.$transaction(tx => getWallet(tx, interaction.guildId, user.id));
-    await interaction.reply({ embeds: [buildEmbed(user).setTitle(currency.format(balance)).setDescription(`Solde de ${user} sur ce serveur.`)] });
+    const [{ balance }, loan] = await prisma.$transaction(async tx => [
+        await getWallet(tx, interaction.guildId, user.id),
+        await findLoan(tx, interaction.guildId, user.id),
+    ]);
+    const lines = [`Solde de ${user} sur ce serveur.`];
+    if (loan) lines.push(`🏦 À rembourser à la banque : **${currency.format(loan.remaining)}**`);
+    await interaction.reply({ embeds: [buildEmbed(user).setTitle(currency.format(balance)).setDescription(lines.join('\n'))] });
 }
 
 async function claim(interaction) {
@@ -85,7 +91,11 @@ async function donate(interaction) {
         return;
     }
 
-    const { isGiven, balance, unlocked, receiverUnlocked } = await give(guildId, user.id, receiver.id, amount);
+    const { isGiven, balance, loan, unlocked, receiverUnlocked } = await give(guildId, user.id, receiver.id, amount);
+    if (loan) {
+        await replyPrivately(interaction, `Tu ne peux pas faire de don avec un prêt en cours : rembourse d'abord **${currency.format(loan.remaining)}** à la banque avec \`/banque rembourser\`.`);
+        return;
+    }
     if (!isGiven) {
         await replyPrivately(interaction, `Tu n'as pas assez pour ce don : ton solde est de **${currency.format(balance)}**.`);
         return;
