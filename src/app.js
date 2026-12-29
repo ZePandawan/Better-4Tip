@@ -4,6 +4,8 @@ const fs = require("node:fs");
 const writeLogs = require("./utils/writeLogs")
 const startReminders = require("./services/reminders");
 const startEvents = require("./services/events");
+const { startBlackjack } = require("./services/blackjack");
+const { startRoulette } = require("./services/roulette");
 const client = new Client({ intents: [GatewayIntentBits.Guilds]});
 
 // --------------------------------------------------------------------
@@ -25,6 +27,8 @@ client.once(Events.ClientReady, (readyClient) => {
     writeLogs(`Bot logged in as ${readyClient.user.tag}`);
     startReminders(readyClient);
     startEvents(readyClient);
+    startBlackjack(readyClient);
+    startRoulette(readyClient);
 });
 // --------------------------------------------------------------------
 

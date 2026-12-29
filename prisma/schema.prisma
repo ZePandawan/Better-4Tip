@@ -18,6 +18,9 @@ model Guild {
   infractions Infraction[]
   reminders   Reminder[]
   events      Event[]
+  wallets     Wallet[]
+  blackjack   BlackjackGame[]
+  roulette    RouletteTable[]
 }
 
 model Infraction {
@@ -71,4 +74,64 @@ model EventEntry {
   event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@id([eventId, userId]) // A member can only register once
+}
+
+model Wallet {
+  guildId     String
+  userId      String
+  balance     Int
+  lastDailyOn String? // Day of the last daily gift in Paris, such as 2026-12-31
+  guild       Guild   @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@id([guildId, userId])
+}
+
+// The last game of each member: the next one replaces it
+model BlackjackGame {
+  id        Int      @id @default(autoincrement())
+  guildId   String
+  userId    String
+  channelId String
+  messageId String?
+  bet       Int
+  state     String // JSON written by src/games/blackjack/rules.js
+  version   Int      @default(0) // Goes up at each move, so an outdated button does nothing
+  finished  Boolean  @default(false) // The winnings are paid in the same transaction
+  displayed Boolean  @default(false) // The result is visible in the message
+  expiresAt DateTime // Without a move until then, the game is finished for the member
+  guild     Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId])
+  @@index([finished, expiresAt])
+}
+
+// One table per channel, used again at each round
+model RouletteTable {
+  id        Int       @id @default(autoincrement())
+  guildId   String
+  channelId String    @unique
+  messageId String?
+  round     Int       @default(1) // Goes up at each round, so an outdated button does nothing
+  spinAt    DateTime? // Set by the first bet of the round
+  result    Int? // The bets are open while empty. The winnings are paid in the same transaction
+  displayed Boolean   @default(true) // The result is visible in the message
+  history   String    @default("[]") // JSON of the last numbers, the most recent first
+  guild     Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  players RoulettePlayer[]
+
+  @@index([result, spinAt])
+}
+
+model RoulettePlayer {
+  tableId  Int
+  userId   String
+  seat     Int           @default(0) // Color of the chips
+  chip     Int // Value of a chip, chosen by the member
+  bets     String        @default("{}") // JSON of the amount by bet, already taken from the wallet
+  lastBets String        @default("{}") // Bets of the previous round played, to place them again
+  isReady  Boolean       @default(false)
+  table    RouletteTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
+
+  @@id([tableId, userId])
 }
