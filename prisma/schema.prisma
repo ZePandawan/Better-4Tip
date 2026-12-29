@@ -19,6 +19,7 @@ model Guild {
   reminders    Reminder[]
   events       Event[]
   wallets      Wallet[]
+  loans        Loan[]
   blackjack    BlackjackGame[]
   roulette     RouletteTable[]
   slotJackpot  SlotJackpot?
@@ -96,6 +97,24 @@ model Wallet {
 
   @@id([guildId, userId])
   @@index([guildId, balance])
+}
+
+// The last loan of each member at the bank: the next one replaces it
+model Loan {
+  guildId    String
+  userId     String
+  channelId  String // Where the member borrowed, and is mentioned
+  borrowed   Int
+  remaining  Int // Interest and penalties included. 0 once repaid
+  penalties  Int      @default(0) // Total added for the days late
+  dueAt      DateTime
+  collectAt  DateTime // Next time the bank takes what is owed from the wallet: dueAt, then each day
+  isReminded Boolean  @default(false) // One day before dueAt
+  notice     String? // JSON of what the bot still has to tell the member
+  guild      Guild    @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@id([guildId, userId])
+  @@index([remaining, collectAt])
 }
 
 // The last game of each member: the next one replaces it

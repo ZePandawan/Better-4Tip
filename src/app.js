@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const writeLogs = require("./utils/writeLogs")
 const startReminders = require("./services/reminders");
 const startEvents = require("./services/events");
+const { startBank } = require("./services/bank");
 const { startBlackjack } = require("./services/blackjack");
 const { startRoulette } = require("./services/roulette");
 const { startSlots } = require("./services/slots");
@@ -29,6 +30,7 @@ client.once(Events.ClientReady, (readyClient) => {
     writeLogs(`Bot logged in as ${readyClient.user.tag}`);
     startReminders(readyClient);
     startEvents(readyClient);
+    startBank(readyClient);
     startBlackjack(readyClient);
     startRoulette(readyClient);
     startSlots(readyClient);

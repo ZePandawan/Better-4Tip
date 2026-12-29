@@ -1,6 +1,7 @@
 const prisma = require("./database");
 const { unlockAchievements } = require("./achievements");
 const currency = require("../config/currency");
+const findLoan = require("../utils/findLoan");
 
 const TIME_ZONE = 'Europe/Paris';
 
@@ -67,10 +68,13 @@ function claimDaily(guildId, userId) {
     });
 }
 
-// Moves the amount from one member to another. Returns whether it was given, the balance of the giver, and the new achievements of both
+// Moves the amount from one member to another. Returns whether it was given, the balance of the giver, and the new achievements of both.
+// Refused with the `loan` of the giver if they have one: the money of the bank could otherwise leave for another account
 function give(guildId, fromId, toId, amount) {
     return prisma.$transaction(async tx => {
         const { balance } = await getWallet(tx, guildId, fromId);
+        const loan = await findLoan(tx, guildId, fromId);
+        if (loan) return { isGiven: false, balance, loan };
         if (balance < amount) return { isGiven: false, balance };
         await getWallet(tx, guildId, toId);
         const wallet = await tx.wallet.update({
@@ -87,13 +91,16 @@ function give(guildId, fromId, toId, amount) {
     });
 }
 
-// Every wallet of the server, the richest first
+// Every wallet of the server, the richest first. What is owed to the bank is deducted, so nobody climbs by borrowing
 function listWallets(guildId) {
-    return prisma.$transaction(tx => tx.wallet.findMany({
-        where: { guildId },
-        orderBy: [{ balance: 'desc' }, { userId: 'asc' }],
-        select: { userId: true, balance: true },
-    }));
+    return prisma.$transaction(async tx => {
+        const wallets = await tx.wallet.findMany({ where: { guildId }, orderBy: { userId: 'asc' }, select: { userId: true, balance: true } });
+        const loans = await tx.loan.findMany({ where: { guildId, remaining: { gt: 0 } } });
+        const debts = new Map(loans.map(({ userId, remaining }) => [userId, remaining]));
+        return wallets
+            .map(({ userId, balance }) => ({ userId, balance: balance - (debts.get(userId) ?? 0) }))
+            .sort((a, b) => b.balance - a.balance);
+    });
 }
 
 module.exports = { claimDaily, getStreak, getWallet, give, listWallets, moveMoney };

@@ -1,5 +1,6 @@
 const currency = require("../config/currency");
 const { CARD_BACKS } = require("../config/shop");
+const findLoan = require("../utils/findLoan");
 
 // The keys are saved in the database, so they must not change. To add an achievement, add a line here
 const ACHIEVEMENTS = [
@@ -39,11 +40,13 @@ async function unlockAchievements(tx, guildId, userId) {
     if (missing.length === 0) return [];
 
     const wallet = await tx.wallet.findUnique({ where: { guildId_userId: { guildId, userId } } });
+    const loan = await findLoan(tx, guildId, userId);
     const purchases = await tx.purchase.findMany({ where: { guildId, userId } });
     const stats = await readStats(tx, guildId, userId);
     const games = Object.values(stats);
     const facts = {
         ...wallet,
+        balance: wallet.balance - (loan?.remaining ?? 0), // Borrowed money doesn't make anyone rich
         ...stats,
         items: purchases.map(({ item }) => item),
         played: games.reduce((sum, { played }) => sum + played, 0),
