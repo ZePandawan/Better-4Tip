@@ -1,5 +1,5 @@
 const { createCanvas } = require("@napi-rs/canvas");
-const { GOLD, at, drawFelt, drawPanda, drawText, fillCircle, formatNumber, roundRect } = require("../drawing");
+const { GOLD, at, drawFelt, drawGlow, drawPanda, drawPanel, drawText, fillCircle, formatNumber, roundRect, verticalGradient, withShadow } = require("../drawing");
 const { LINES, REELS, getLine, getRow } = require("./rules");
 const { drawSymbol } = require("./symbols");
 
@@ -16,30 +16,6 @@ const getReelX = reel => CENTER - (REEL_WIDTH * 3 + REEL_GAP * 2) / 2 + reel * (
 const LEVER = { x: 1052, y: 470, length: 190 };
 const BOARD = { x: 56, y: 100, width: 254, height: 652, top: 164, row: 63 };
 const NO_REEL = -1;
-
-function verticalGradient(ctx, top, bottom, colors) {
-    const gradient = ctx.createLinearGradient(0, top, 0, bottom);
-    colors.forEach((color, i) => gradient.addColorStop(i / (colors.length - 1), color));
-    return gradient;
-}
-
-function drawPanel(ctx, x, y, width, height, radius, fill, border = 4) {
-    roundRect(ctx, x, y, width, height, radius);
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.strokeStyle = GOLD;
-    ctx.lineWidth = border;
-    ctx.stroke();
-}
-
-function withShadow(ctx, draw) {
-    ctx.save();
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
-    ctx.shadowBlur = 28;
-    ctx.shadowOffsetY = 10;
-    draw();
-    ctx.restore();
-}
 
 const drawScreen = (ctx, x, y, width, height) => drawPanel(ctx, x, y, width, height, 14, verticalGradient(ctx, y, y + height, ['#060203', '#26080c']), 3);
 
@@ -171,18 +147,6 @@ function drawBulbs(ctx, phase, isWin) {
         if (isOn) fillCircle(ctx, bulbX, bulbY, 12, 'rgba(255, 226, 122, 0.35)');
         fillCircle(ctx, bulbX, bulbY, 7, isOn ? '#fff3bf' : '#8a5a1c');
     });
-}
-
-function drawGlow(ctx, x, y, width, height, radius) {
-    ctx.save();
-    ctx.shadowColor = '#ffd86b';
-    ctx.shadowBlur = 26;
-    ctx.strokeStyle = '#ffd86b';
-    ctx.lineWidth = 7;
-    roundRect(ctx, x, y, width, height, radius);
-    ctx.stroke();
-    ctx.stroke();
-    ctx.restore();
 }
 
 function drawArrows(ctx) {

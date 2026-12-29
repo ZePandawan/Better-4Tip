@@ -9,6 +9,7 @@ const GAMES = [
     { key: 'blackjack', name: '🃏 Blackjack', highlights: 'Blackjacks' },
     { key: 'roulette', name: '🎡 Roulette', highlights: 'Numéros pleins gagnés' },
     { key: 'slots', name: '🎰 Machine à sous', highlights: 'Jackpots' },
+    { key: 'scratch', name: '🎫 Tickets à gratter', highlights: 'Gros lots' },
 ];
 
 exports.data = new SlashCommandBuilder()

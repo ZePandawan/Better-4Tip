@@ -8,6 +8,24 @@ const MAX_HANDS = 4;
 
 const MIN_BET = 10;
 const MAX_BET = 1000;
+const MAX_SIDE_BET = 500;
+
+// Bets on the first two cards of the member, and on the visible card of the dealer for the 21+3.
+// They are settled as soon as the cards are dealt, whatever happens next. A win gives the bet back, plus `odds` times the bet
+const SIDE_BETS = {
+    pair: {
+        name: 'Paire',
+        getResult: getPairResult,
+        odds: { perfect: 25, colored: 12, mixed: 6 },
+        labels: { perfect: 'Paire parfaite', colored: 'Même couleur', mixed: 'Paire mixte' },
+    },
+    trio: {
+        name: '21+3',
+        getResult: getTrioResult,
+        odds: { suitedTrips: 100, straightFlush: 40, trips: 30, straight: 10, flush: 5 },
+        labels: { suitedTrips: 'Brelan assorti', straightFlush: 'Quinte flush', trips: 'Brelan', straight: 'Suite', flush: 'Couleur' },
+    },
+};
 
 function createShoe() {
     const shoe = [];
@@ -42,7 +60,57 @@ const isBlackjack = cards => cards.length === 2 && getTotal(cards).total === 21;
 // 21 with two cards after a split is not a blackjack
 const isNatural = hand => !hand.isSplit && isBlackjack(hand.cards);
 
-function createGame(bet, shoe = createShoe()) {
+const isRed = card => 'HD'.includes(card[1]);
+
+// Returns the best result among the odds of the side bet, or null if it is lost
+function getPairResult([first, second]) {
+    if (first[0] !== second[0]) return null;
+    if (first[1] === second[1]) return 'perfect';
+    return isRed(first) === isRed(second) ? 'colored' : 'mixed';
+}
+
+function getTrioResult(cards, dealerCard) {
+    const trio = [...cards, dealerCard];
+    const isFlush = trio.every(card => card[1] === trio[0][1]);
+    if (trio.every(card => card[0] === trio[0][0])) return isFlush ? 'suitedTrips' : 'trips';
+    const [low, middle, high] = trio.map(card => RANKS.indexOf(card[0])).sort((a, b) => a - b);
+    // The ace is before the 2 or after the king
+    const isStraight = (middle === low + 1 && high === low + 2) || (low === 0 && middle === 11 && high === 12);
+    if (isStraight) return isFlush ? 'straightFlush' : 'straight';
+    return isFlush ? 'flush' : null;
+}
+
+// `amounts` is the bet by key of SIDE_BETS. Those without a bet are left out
+function settleSideBets(amounts, cards, dealerCard) {
+    const settled = {};
+    for (const [key, { getResult, odds }] of Object.entries(SIDE_BETS)) {
+        const bet = amounts[key];
+        if (!bet) continue;
+        const result = getResult(cards, dealerCard);
+        settled[key] = { bet, result, payout: result ? bet * (odds[result] + 1) : 0 };
+    }
+    return settled;
+}
+
+// Share of the side bets given back in the long run, counted on every possible deal
+function getSideReturn(key) {
+    const { getResult, odds } = SIDE_BETS[key];
+    const cards = RANKS.flatMap(rank => SUITS.map(suit => rank + suit));
+    let total = 0;
+    for (const first of cards) {
+        for (const second of cards) {
+            const secondCount = DECKS - (second === first);
+            for (const third of cards) {
+                const result = getResult([first, second], third);
+                if (result) total += DECKS * secondCount * (DECKS - (third === first) - (third === second)) * (odds[result] + 1);
+            }
+        }
+    }
+    const count = DECKS * cards.length;
+    return total / (count * (count - 1) * (count - 2));
+}
+
+function createGame(bet, sideBets = {}, shoe = createShoe()) {
     const [first, second, third, fourth, ...rest] = shoe;
     const state = {
         shoe: rest,
@@ -50,6 +118,7 @@ function createGame(bet, shoe = createShoe()) {
         hands: [{ cards: [first, third], bet, isSplit: false, isDone: false }],
         active: 0,
         insurance: 0,
+        sideBets: settleSideBets(sideBets, [first, third], second),
         phase: 'playing', // insurance, playing or over
         isAbandoned: false,
     };
@@ -150,12 +219,23 @@ function finish(state) {
     }
 }
 
-const getStake = ({ hands, insurance }) => hands.reduce((sum, { bet }) => sum + bet, insurance);
+// The games started before the side bets existed don't have `sideBets`
+const getSideStake = ({ sideBets = {} }) => Object.values(sideBets).reduce((sum, { bet }) => sum + bet, 0);
+const getSidePayout = ({ sideBets = {} }) => Object.values(sideBets).reduce((sum, { payout }) => sum + payout, 0);
 
-function getTotalPayout({ phase, hands, insurance, dealer }) {
-    if (phase !== 'over') return 0;
+const getStake = state => state.hands.reduce((sum, { bet }) => sum + bet, state.insurance + getSideStake(state));
+
+// What has gone back to the member up to now: the side bets are paid first, and the rest once the game is over
+function getTotalPayout(state) {
+    const { phase, hands, insurance, dealer } = state;
+    if (phase !== 'over') return getSidePayout(state);
     // The insurance pays 2 to 1
-    return hands.reduce((sum, { payout }) => sum + payout, isBlackjack(dealer) ? insurance * 3 : 0);
+    return hands.reduce((sum, { payout }) => sum + payout, getSidePayout(state) + (isBlackjack(dealer) ? insurance * 3 : 0));
 }
 
-module.exports = { MIN_BET, MAX_BET, createGame, getMoves, play, abandon, getTotal, getStake, getTotalPayout, isBlackjack, isBust, isNatural };
+module.exports = {
+    MIN_BET, MAX_BET, MAX_SIDE_BET, SIDE_BETS,
+    createGame, getMoves, play, abandon,
+    getTotal, getStake, getSideStake, getSidePayout, getTotalPayout, getSideReturn,
+    isBlackjack, isBust, isNatural,
+};

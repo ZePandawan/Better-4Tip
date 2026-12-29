@@ -1,7 +1,7 @@
 const { createCanvas } = require("@napi-rs/canvas");
 const { GOLD, INK, at, drawArcText, drawChip, drawFelt, drawPanda, drawPill, drawSuit, drawText, fillCircle, fillEllipse, roundRect } = require("../drawing");
 const drawCardBack = require("./backs");
-const { getTotal, isBlackjack, isBust, isNatural } = require("./rules");
+const { SIDE_BETS, getTotal, isBlackjack, isBust, isNatural } = require("./rules");
 
 // Draws the table. The sizes are in pixels of a 1200 px wide image, which Discord shows at about half of that
 const WIDTH = 1200;
@@ -9,7 +9,7 @@ const HEIGHT = 800;
 const CARD_RATIO = 1.4;
 
 const RESULTS = {
-    blackjack: { label: 'BLACKJACK', color: '#e8b64c', text: '#2b1a00' },
+    blackjack: { label: 'BLACKJACK X1,5', color: '#e8b64c', text: '#2b1a00' },
     win: { label: 'GAGNÉ', color: '#35c46f', text: '#04210f' },
     push: { label: 'ÉGALITÉ', color: '#d5dae3', text: '#1b2230' },
     lose: { label: 'PERDU', color: '#d63a4a', text: '#ffffff' },
@@ -197,7 +197,7 @@ function getBackground() {
     const ctx = background.getContext('2d');
     drawFelt(ctx, WIDTH, HEIGHT);
     // The lines printed between the dealer and the member
-    drawArcText(ctx, 'BLACKJACK PAIE 3 POUR 2', WIDTH / 2, -1010, 1370, '40px TableTitle', GOLD);
+    drawArcText(ctx, 'BLACKJACK PAIE X1,5', WIDTH / 2, -1010, 1370, '40px TableTitle', GOLD);
     drawArcText(ctx, "LE CROUPIER S'ARRÊTE À 17", WIDTH / 2, -1010, 1412, '22px TableTitle', 'rgba(255, 255, 255, 0.6)');
     return background;
 }
@@ -208,8 +208,25 @@ function describeTotal(cards, isBlackjackHand) {
     return isSoft && total < 21 ? `${total - 10}/${total}` : String(total);
 }
 
+// On both sides of the printed lines, away from the cards
+const SIDE_SPOTS = { pair: 150, trio: 1050 };
+
+function drawSideBets(ctx, sideBets) {
+    for (const [key, { bet, result }] of Object.entries(sideBets)) {
+        const x = SIDE_SPOTS[key];
+        const { name, labels, odds } = SIDE_BETS[key];
+        ctx.save();
+        if (!result) ctx.globalAlpha = 0.45;
+        drawChip(ctx, bet, x, 336, 42);
+        ctx.restore();
+        if (result) drawPill(ctx, `X${odds[result]}`, x + 46, 285, { size: 25, color: '#04210f', background: '#35c46f', border: '#ffffff' });
+        const label = result ? labels[result] : `${name} : perdu`;
+        drawText(ctx, label.toUpperCase(), x, 404, { font: '22px TableTitle', color: result ? GOLD : 'rgba(255, 255, 255, 0.6)' });
+    }
+}
+
 // `shown` is the number of dealer cards face up. The results are only drawn with `withResults`
-function drawTable({ dealer, hands, active, phase, insurance, cardBack }, { shown, withResults }) {
+function drawTable({ dealer, hands, active, phase, insurance, sideBets = {}, cardBack }, { shown, withResults }) {
     const canvas = createCanvas(WIDTH, HEIGHT);
     const ctx = canvas.getContext('2d');
     ctx.drawImage(getBackground(), 0, 0);
@@ -225,6 +242,8 @@ function drawTable({ dealer, hands, active, phase, insurance, cardBack }, { show
         drawChip(ctx, insurance, 1050, 180, 44);
         drawText(ctx, 'ASSURANCE', 1050, 250, { font: '22px TableTitle', color: GOLD });
     }
+
+    drawSideBets(ctx, sideBets);
 
     const isAlone = hands.length === 1;
     const slot = (WIDTH - 90) / hands.length;

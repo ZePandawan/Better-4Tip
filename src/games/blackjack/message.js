@@ -2,7 +2,7 @@ const { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, Contain
 const currency = require("../../config/currency");
 const { describeUnlocked } = require("../../services/achievements");
 const drawTable = require("./table");
-const { getMoves, getStake, getTotal, getTotalPayout, isBlackjack } = require("./rules");
+const { SIDE_BETS, getMoves, getSidePayout, getSideStake, getStake, getTotal, getTotalPayout, isBlackjack } = require("./rules");
 
 const COLORS = { playing: 0xe8b64c, win: 0x35c46f, push: 0xd5dae3, lose: 0xd63a4a };
 
@@ -18,6 +18,15 @@ const BUTTONS = {
 const SUIT_SYMBOLS = { S: '♠', H: '♥', D: '♦', C: '♣' };
 const describeCards = cards => `${cards.map(([rank, suit]) => `${rank === 'T' ? '10' : rank}${SUIT_SYMBOLS[suit]}`).join(' ')} (${getTotal(cards).total})`;
 
+// The side bets are settled as soon as the cards are dealt, so their result is never secret
+function describeSideBets({ sideBets = {} }) {
+    return Object.entries(sideBets).map(([key, { bet, result, payout }]) => {
+        const { name, labels, odds } = SIDE_BETS[key];
+        if (!result) return `${name} : perdu (-${currency.format(bet)})`;
+        return `**${name} : ${labels[result]} X${odds[result]} (+${currency.format(payout - bet)})**`;
+    });
+}
+
 function getStatus(state, isRevealing) {
     if (isRevealing) return { title: 'Le croupier joue...', color: COLORS.playing };
     if (state.phase === 'insurance') return { title: 'Le croupier montre un as. Une assurance ?', color: COLORS.playing };
@@ -28,7 +37,7 @@ function getStatus(state, isRevealing) {
     const profit = getTotalPayout(state) - getStake(state);
     const hasBlackjack = state.hands.some(({ result }) => result === 'blackjack');
     if (profit > 0) return { title: `${hasBlackjack ? 'Blackjack' : 'Gagné'} ! +${currency.format(profit)}`, color: COLORS.win };
-    if (profit === 0) return { title: 'Égalité, tu récupères ta mise', color: COLORS.push };
+    if (profit === 0) return { title: getSideStake(state) > 0 ? 'Ni gain ni perte' : 'Égalité, tu récupères ta mise', color: COLORS.push };
     const title = isBlackjack(state.dealer) ? 'Blackjack du croupier' : 'Perdu';
     return { title: `${title} : -${currency.format(-profit)}`, color: COLORS.lose };
 }
@@ -36,11 +45,12 @@ function getStatus(state, isRevealing) {
 function buildButtons({ id, version, bet }, state, balance, isRevealing) {
     const row = new ActionRowBuilder();
     if (state.phase === 'over') {
+        const stake = bet + getSideStake(state); // The side bets are placed again too
         return row.addComponents(new ButtonBuilder()
             .setCustomId(`blackjack:replay:${id}:${version}`)
-            .setLabel(`Rejouer (${currency.format(bet)})`)
+            .setLabel(`Rejouer (${currency.format(stake)})`)
             .setStyle(ButtonStyle.Primary)
-            .setDisabled(isRevealing || balance < bet));
+            .setDisabled(isRevealing || balance < stake));
     }
     // The game and its version are in the buttons, so they still work after a restart of the bot
     return row.addComponents(getMoves(state).map(({ name, cost }) => new ButtonBuilder()
@@ -68,8 +78,8 @@ async function buildMessage(game, balance, shown = null) {
     ].join('. ').slice(0, 1000);
 
     const details = [`Mise : **${currency.format(getStake(state))}**`];
-    // The balance already includes the winnings, which would give the result away
-    details.push(`Solde : **${currency.format(balance - (isRevealing ? getTotalPayout(state) : 0))}**`);
+    // The balance already includes the winnings of the hands, which would give the result away
+    details.push(`Solde : **${currency.format(balance - (isRevealing ? getTotalPayout(state) - getSidePayout(state) : 0))}**`);
     const notes = [];
     if (state.isAbandoned && !isRevealing) notes.push('-# Sans réponse de ta part, tu es resté sur tes cartes.');
     if (state.unlocked && !isRevealing) notes.push(describeUnlocked(state.unlocked));
@@ -80,7 +90,7 @@ async function buildMessage(game, balance, shown = null) {
         .addMediaGalleryComponents(new MediaGalleryBuilder().addItems(new MediaGalleryItemBuilder()
             .setURL(`attachment://${name}`)
             .setDescription(description)))
-        .addTextDisplayComponents(new TextDisplayBuilder().setContent([`## ${title}`, details.join(' · '), ...notes].join('\n')))
+        .addTextDisplayComponents(new TextDisplayBuilder().setContent([`## ${title}`, details.join(' · '), ...describeSideBets(state), ...notes].join('\n')))
         .addActionRowComponents(buildButtons(game, state, balance, isRevealing));
 
     return {

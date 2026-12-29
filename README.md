@@ -64,9 +64,10 @@ node --env-file=src/.env src/app.js
 | `/stats` | Shows the game statistics and the achievements of a member |
 | `/boutique` | Opens the shop, visible only to you: roles, name colors and card backs for the blackjack tables (for the roles and colors, the bot needs the "Manage Roles" permission and a role above the ones it gives) |
 | `/boutique-gestion` | Puts a role on sale, changes its price (`vendre`) or withdraws it (`retirer`), 25 roles at most. Roles with sensitive permissions, on the server or in a channel, are refused (requires the "Manage Roles" permission) |
-| `/blackjack` | Plays a blackjack game against the dealer for 10 to 1,000 Tips, with hit, stand, double, split and insurance. Without a move for 5 minutes, the bot stands for you |
+| `/blackjack` | Plays a blackjack game against the dealer for 10 to 1,000 Tips, with hit, stand, double, split and insurance. Two optional side bets of 10 to 500 Tips each: `paire` (Perfect Pairs) and `21-plus-3` (poker hand with the dealer's card). Without a move for 5 minutes, the bot stands for you |
 | `/roulette` | Opens a roulette table in the channel, where up to 8 members bet 10 to 1,000 Tips each per round, on numbers or on the outside bets. The wheel spins 60 seconds after the first bet, or as soon as every member who bet has clicked "Lancer la roue" (the bot needs the "View Channel", "Send Messages", "Embed Links" and "Attach Files" permissions there) |
 | `/machine-a-sous` | Spins a slot machine for 10 to 1,000 Tips. Three pandas also win a share of the jackpot of the server, in proportion to the bet (all of it for 1,000 Tips). The jackpot grows with 10% of the lost bets |
+| `/grattage` | Buys a scratch card for 50, 200 or 1,000 Tips. Scratch its nine boxes one by one with the buttons: three identical symbols win their prize, up to 50,000 Tips. One card at a time per member, and after 10 minutes without a click, the bot scratches the rest for you |
 
 To add a command, create a file in `src/commands` that exports `data` (its name and description) and `run`. `/help` picks it up automatically. If its messages have buttons that must survive a restart of the bot, start their custom ID with the command name (`event:join:12`) and also export `runComponent`, which receives them.
 
@@ -87,6 +88,7 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 | `RoulettePlayer` | Chips and bets of each member at a roulette table |
 | `SlotJackpot` | Jackpot of the slot machine, per server |
 | `SlotSpin` | Slot machine spins whose result is not shown yet |
+| `ScratchCard` | Last scratch card of each member, per server |
 | `GameStats` | Statistics of each member, per server and game |
 | `Achievement` | Achievements unlocked by each member |
 | `Purchase` | What each member bought in the shop |
@@ -101,6 +103,8 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 
 `/machine-a-sous` takes the bet, draws the reels, pays the winnings and updates the jackpot in one transaction, before the animation. `src/services/slots.js` checks `SlotSpin` every 10 seconds to show the results that a restart of the bot interrupted.
 
+`/grattage` takes the price and draws the whole card in one transaction, but only pays the winnings once the card is finished, so that `/tips` and `/stats` don't give the result away. `src/services/scratch.js` checks `ScratchCard` every 10 seconds to finish the abandoned cards, and shows the results that a restart of the bot interrupted.
+
 `/boutique` takes the Tips and saves the purchase together, then gives the role. If Discord refuses it, the purchase is cancelled and the Tips are given back. A color role is created the first time someone buys it. The statistics and the achievements are saved in the same transaction as the winnings.
 
 ### Tips and games
@@ -108,7 +112,7 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 - `src/config/currency.js`: name of the currency, starting balance, daily gift and its bonus. After renaming it, register the slash commands again
 - `src/config/shop.js`: names and prices of the colors and card backs
 - `src/services/achievements.js`: list of the achievements
-- `src/games/blackjack/rules.js`: rules and bet limits
+- `src/games/blackjack/rules.js`: rules, side bets and bet limits. After a change of the side bets, `node -p "require('./src/games/blackjack/rules').getSideReturn('pair')"` (or `'trio'`) gives the share they give back in the long run, which must stay below 1
 - `src/games/blackjack/table.js`: drawing of the table and the cards
 - `src/games/blackjack/backs.js`: drawing of the card backs
 - `src/games/roulette/rules.js`: bets, payouts, chips and bet limits
@@ -116,7 +120,9 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 - `src/games/roulette/wheel.js` and `spin.js`: drawing of the wheel, and its animation
 - `src/games/slots/rules.js`: reels, payouts, jackpot and bet limits. The machine gives back 95% of the bets in the long run: after a change, `node -p "require('./src/games/slots/rules').getReturn()"` gives the new rate, whose sum must stay below 1
 - `src/games/slots/machine.js`, `symbols.js` and `spin.js`: drawing of the machine and its symbols, and its animation
-- `src/games/drawing.js`: what the drawings of all the games share (fonts, cloth, chips, panda)
+- `src/games/scratch/rules.js`: prices, prizes and chances of the scratch cards. They give back 93 to 95% of the prices in the long run: after a change, `node -p "require('./src/games/scratch/rules').getReturn('gold')"` gives the new rate of a card (`bamboo`, `lantern` or `gold`), which must stay below 1
+- `src/games/scratch/card.js`: drawing of the scratch cards
+- `src/games/drawing.js`: what the drawings of all the games share (fonts, cloth, panels, chips, panda)
 
 ### Interesting commands
 

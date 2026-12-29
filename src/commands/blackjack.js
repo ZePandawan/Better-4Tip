@@ -1,6 +1,6 @@
 const { SlashCommandBuilder, InteractionContextType, MessageFlags } = require("discord.js");
 const currency = require("../config/currency");
-const { MAX_BET, MIN_BET } = require("../games/blackjack/rules");
+const { MAX_BET, MAX_SIDE_BET, MIN_BET, SIDE_BETS } = require("../games/blackjack/rules");
 const prisma = require("../services/database");
 const { displayGame, playMove, runAlone, startGame } = require("../services/blackjack");
 const writeLogs = require("../utils/writeLogs");
@@ -14,11 +14,27 @@ exports.data = new SlashCommandBuilder()
         .setDescription(`Ta mise, de ${MIN_BET} à ${currency.format(MAX_BET)}`)
         .setMinValue(MIN_BET)
         .setMaxValue(MAX_BET)
-        .setRequired(true));
+        .setRequired(true))
+    .addIntegerOption(option => option
+        .setName('paire')
+        .setDescription(`Side bet : tes deux premières cartes font une paire (jusqu'à X${SIDE_BETS.pair.odds.perfect})`)
+        .setMinValue(MIN_BET)
+        .setMaxValue(MAX_SIDE_BET))
+    .addIntegerOption(option => option
+        .setName('21-plus-3')
+        .setDescription(`Side bet : une combinaison de poker avec la carte du croupier (jusqu'à X${SIDE_BETS.trio.odds.suitedTrips})`)
+        .setMinValue(MIN_BET)
+        .setMaxValue(MAX_SIDE_BET));
 
 const replyPrivately = (interaction, content) => interaction.reply({ content, flags: MessageFlags.Ephemeral });
 
-const getPoorMessage = balance => `Tu n'as pas assez pour cette mise : ton solde est de **${currency.format(balance)}**. Récupère ton cadeau du jour avec \`/${currency.plural.toLowerCase()} quotidien\`.`;
+const getPoorMessage = balance => `Tu n'as pas assez pour miser autant : ton solde est de **${currency.format(balance)}**. Récupère ton cadeau du jour avec \`/${currency.plural.toLowerCase()} quotidien\`.`;
+
+// The side bets of the last game, to place them again
+function getLastSideBets({ state }) {
+    const { sideBets = {} } = JSON.parse(state);
+    return Object.fromEntries(Object.entries(sideBets).map(([key, { bet }]) => [key, bet]));
+}
 
 async function replyDatabaseError(interaction, error) {
     writeLogs(`ERROR /blackjack: ${error.stack || error}`);
@@ -31,7 +47,13 @@ exports.run = async (client, interaction) => {
     const isAlone = await runAlone(guildId, user.id, async () => {
         let result;
         try {
-            result = await startGame({ guildId, userId: user.id, channelId, bet: options.getInteger('mise') });
+            result = await startGame({
+                guildId,
+                userId: user.id,
+                channelId,
+                bet: options.getInteger('mise'),
+                sideBets: { pair: options.getInteger('paire') ?? 0, trio: options.getInteger('21-plus-3') ?? 0 },
+            });
         } catch (error) {
             await replyDatabaseError(interaction, error);
             return;
@@ -75,7 +97,7 @@ exports.runComponent = async (client, interaction) => {
         let result;
         try {
             result = action === 'replay'
-                ? await startGame({ guildId, userId: user.id, channelId, messageId: message.id, bet: game.bet })
+                ? await startGame({ guildId, userId: user.id, channelId, messageId: message.id, bet: game.bet, sideBets: getLastSideBets(game) })
                 : await playMove(game.id, Number(version), action);
         } catch (error) {
             await replyDatabaseError(interaction, error);

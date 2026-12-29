@@ -12,6 +12,7 @@ const ACHIEVEMENTS = [
     { key: 'blackjacks3', emoji: '👑', name: 'Triplé royal', description: 'Faire 3 blackjacks de suite', isEarned: ({ blackjack }) => blackjack.highlightStreak >= 3 },
     { key: 'straight', emoji: '🎯', name: 'En plein dans le mille', description: 'Gagner sur un numéro plein à la roulette', isEarned: ({ roulette }) => roulette.highlights >= 1 },
     { key: 'jackpot', emoji: '🎰', name: 'Jackpot !', description: 'Aligner trois pandas à la machine à sous', isEarned: ({ slots }) => slots.highlights >= 1 },
+    { key: 'scratchPandas', emoji: '🎫', name: 'Patte en or', description: 'Trouver trois pandas sur un ticket à gratter', isEarned: ({ scratch }) => scratch.highlights >= 1 },
     { key: 'win1000', emoji: '💰', name: 'Jolie prise', description: `Gagner ${currency.format(1000)} en une partie`, isEarned: ({ biggestWin }) => biggestWin >= 1000 },
     { key: 'win10000', emoji: '💎', name: 'Le gros lot', description: `Gagner ${currency.format(10000)} en une partie`, isEarned: ({ biggestWin }) => biggestWin >= 10000 },
     { key: 'rich', emoji: '🏦', name: 'Panda fortuné', description: `Avoir ${currency.format(10000)}`, isEarned: ({ balance }) => balance >= 10000 },
@@ -26,7 +27,7 @@ const NO_GAME = { played: 0, won: 0, staked: 0, paid: 0, biggestWin: 0, winStrea
 
 // Statistics by game, with zeros for the games never played
 async function readStats(tx, guildId, userId) {
-    const stats = { blackjack: NO_GAME, roulette: NO_GAME, slots: NO_GAME };
+    const stats = { blackjack: NO_GAME, roulette: NO_GAME, slots: NO_GAME, scratch: NO_GAME };
     for (const row of await tx.gameStats.findMany({ where: { guildId, userId } })) stats[row.game] = row;
     return stats;
 }
@@ -55,7 +56,8 @@ async function unlockAchievements(tx, guildId, userId) {
 }
 
 // Adds a finished game to the statistics, once its winnings are in the wallet. Returns the keys of the new achievements.
-// A highlight is the best thing that can happen in the game: a blackjack, a single number at roulette, or the jackpot of the slot machine
+// A highlight is the best thing that can happen in the game: a blackjack, a single number at roulette, the jackpot of the slot machine,
+// or three pandas on a scratch card
 async function recordGame(tx, { guildId, userId, game, stake, payout, isHighlight }) {
     const previous = (await readStats(tx, guildId, userId))[game];
     const profit = payout - stake;

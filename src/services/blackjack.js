@@ -33,22 +33,23 @@ async function recordResult(tx, game) {
     return tx.blackjackGame.update({ where: { id: game.id }, data: { state: JSON.stringify({ ...state, unlocked }) } });
 }
 
-// Takes the bet and deals the cards. Returns the game and the balance, or the balance alone if it is too low.
+// Takes the bets and deals the cards. `sideBets` is the amount by key of SIDE_BETS. Returns the game and the balance, or the balance alone if it is too low.
 // A member has one game at a time: if one is running, it is returned instead with `isResumed`
-function startGame({ guildId, userId, channelId, messageId = null, bet }) {
+function startGame({ guildId, userId, channelId, messageId = null, bet, sideBets = {} }) {
     return prisma.$transaction(async tx => {
         const { balance, cardBack } = await getWallet(tx, guildId, userId);
         const where = { guildId_userId: { guildId, userId } };
         const current = await tx.blackjackGame.findUnique({ where });
         if (current && !current.finished) return { game: current, balance, isResumed: true };
-        if (balance < bet) return { game: null, balance };
+        const stake = Object.values(sideBets).reduce((sum, amount) => sum + amount, bet);
+        if (balance < stake) return { game: null, balance };
 
-        const state = { ...rules.createGame(bet), cardBack };
+        const state = { ...rules.createGame(bet, sideBets), cardBack };
         if (current) await tx.blackjackGame.delete({ where });
         const game = await tx.blackjackGame.create({
             data: { guildId, userId, channelId, messageId, bet, state: JSON.stringify(state), finished: state.phase === 'over', expiresAt: getExpiry() },
         });
-        const newBalance = await moveMoney(tx, guildId, userId, rules.getTotalPayout(state) - bet);
+        const newBalance = await moveMoney(tx, guildId, userId, rules.getTotalPayout(state) - stake);
         return { game: await recordResult(tx, game), balance: newBalance, isResumed: false };
     });
 }
@@ -57,11 +58,12 @@ function startGame({ guildId, userId, channelId, messageId = null, bet }) {
 async function saveState(tx, game, previous, state) {
     const { id, guildId, userId, version } = game;
     const cost = rules.getStake(state) - rules.getStake(previous);
+    const payout = rules.getTotalPayout(state) - rules.getTotalPayout(previous); // The side bets are already paid
     const updated = await tx.blackjackGame.update({
         where: { id },
         data: { state: JSON.stringify(state), version: version + 1, finished: state.phase === 'over', expiresAt: getExpiry() },
     });
-    const balance = await moveMoney(tx, guildId, userId, rules.getTotalPayout(state) - cost);
+    const balance = await moveMoney(tx, guildId, userId, payout - cost);
     return { game: await recordResult(tx, updated), balance };
 }
 

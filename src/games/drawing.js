@@ -190,6 +190,42 @@ function drawArcText(ctx, text, centerX, centerY, radius, font, color) {
     });
 }
 
+function verticalGradient(ctx, top, bottom, colors) {
+    const gradient = ctx.createLinearGradient(0, top, 0, bottom);
+    colors.forEach((color, i) => gradient.addColorStop(i / (colors.length - 1), color));
+    return gradient;
+}
+
+function drawPanel(ctx, x, y, width, height, radius, fill, border = 4) {
+    roundRect(ctx, x, y, width, height, radius);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = GOLD;
+    ctx.lineWidth = border;
+    ctx.stroke();
+}
+
+function withShadow(ctx, draw) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.6)';
+    ctx.shadowBlur = 28;
+    ctx.shadowOffsetY = 10;
+    draw();
+    ctx.restore();
+}
+
+function drawGlow(ctx, x, y, width, height, radius) {
+    ctx.save();
+    ctx.shadowColor = '#ffd86b';
+    ctx.shadowBlur = 26;
+    ctx.strokeStyle = '#ffd86b';
+    ctx.lineWidth = 7;
+    roundRect(ctx, x, y, width, height, radius);
+    ctx.stroke();
+    ctx.stroke();
+    ctx.restore();
+}
+
 // The wooden rim and the cloth
 function drawFelt(ctx, width, height) {
     const rim = ctx.createLinearGradient(0, 0, 0, height);
@@ -228,4 +264,4 @@ function drawFelt(ctx, width, height) {
     ctx.globalAlpha = 1;
 }
 
-module.exports = { GOLD, INK, at, drawArcText, drawChip, drawFelt, drawPanda, drawPill, drawSuit, drawText, fillCircle, fillEllipse, formatNumber, roundRect };
+module.exports = { GOLD, INK, at, drawArcText, drawChip, drawFelt, drawGlow, drawPanda, drawPanel, drawPill, drawSuit, drawText, fillCircle, fillEllipse, formatNumber, roundRect, verticalGradient, withShadow };
