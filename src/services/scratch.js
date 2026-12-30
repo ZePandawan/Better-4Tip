@@ -4,6 +4,7 @@ const { getWallet, moveMoney } = require("./wallet");
 const buildMessage = require("../games/scratch/message");
 const { BOXES, CARDS, createCard, getVisibleBoxes, getWinningSymbol } = require("../games/scratch/rules");
 const isPermanentError = require("../utils/isPermanentError");
+const { isRefreshing, refresh } = require("../utils/refreshMessage");
 const writeLogs = require("../utils/writeLogs");
 
 const CHECK_INTERVAL = 10 * 1000;
@@ -87,34 +88,12 @@ async function displayCard(id, edit) {
     }));
 }
 
-// Quick clicks don't wait for each other: while a message is being edited, only the latest request is kept,
-// and shows everything scratched up to then. So the edits stay in order, and the last one is always complete
-const displays = new Map();
-async function refreshMessage(messageId, id, edit) {
-    const isRunning = displays.has(messageId);
-    displays.set(messageId, { id, edit });
-    if (isRunning) return;
-    try {
-        while (displays.get(messageId)) {
-            const next = displays.get(messageId);
-            displays.set(messageId, null);
-            try {
-                await displayCard(next.id, next.edit);
-            } catch (error) {
-                // A newer request is about to show the card anyway
-                if (!displays.get(messageId)) throw error;
-                writeLogs(`WARNING scratch card ${next.id} not displayed: ${error.stack || error}`);
-            }
-        }
-    } finally {
-        displays.delete(messageId);
-    }
-}
+const refreshMessage = (messageId, id, edit) => refresh(messageId, () => displayCard(id, edit));
 
 // Edits the message of a finished card that doesn't show its result yet
 async function displayResult(client, id) {
     const card = await findCard(id);
-    if (!card?.finished || card.displayed || displays.has(card.messageId)) return;
+    if (!card?.finished || card.displayed || isRefreshing(card.messageId)) return;
     try {
         // Without a message ID, the bot stopped before it could post the card
         if (card.messageId) {

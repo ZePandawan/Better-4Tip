@@ -10,6 +10,7 @@ const GAMES = [
     { key: 'roulette', name: '🎡 Roulette', highlights: 'Numéros pleins gagnés' },
     { key: 'slots', name: '🎰 Machine à sous', highlights: 'Jackpots' },
     { key: 'scratch', name: '🎫 Tickets à gratter', highlights: 'Gros lots' },
+    { key: 'minesweeper', name: '💣 Démineur', highlights: 'Grilles Expert' },
 ];
 
 exports.data = new SlashCommandBuilder()

@@ -25,6 +25,8 @@ model Guild {
   slotJackpot  SlotJackpot?
   slotSpins    SlotSpin[]
   scratchCards ScratchCard[]
+  minesweeper  MinesweeperGame[]
+  mineRecords  MinesweeperRecord[]
   stats        GameStats[]
   achievements Achievement[]
   purchases    Purchase[]
@@ -215,11 +217,46 @@ model ScratchCard {
   @@index([finished, expiresAt])
 }
 
+// The last minesweeper game of each member: the next one replaces it
+model MinesweeperGame {
+  id         Int       @id @default(autoincrement())
+  guildId    String
+  userId     String
+  channelId  String
+  messageId  String? // Empty until the grid is posted
+  level      String // Key of LEVELS in src/games/minesweeper/rules.js
+  grid       String // JSON written by src/games/minesweeper/rules.js
+  zone       Int // Part of the grid shown on the buttons
+  isFlagging Boolean   @default(false) // The buttons put flags instead of digging
+  startedAt  DateTime? // First dig
+  finishedAt DateTime?
+  result     String? // won, lost or abandoned. Empty until the game is over
+  payout     Int       @default(0) // Paid in the same transaction as the last move
+  isRecord   Boolean   @default(false) // Best time of the member at this level
+  unlocked   String    @default("[]") // JSON of the achievements unlocked by the game
+  guild      Guild     @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@unique([guildId, userId])
+}
+
+// What each member has won at each level
+model MinesweeperRecord {
+  guildId  String
+  userId   String
+  level    String
+  bestTime Int // In seconds
+  paidOn   String // Day of the last win in Paris, such as 2026-12-31
+  paid     Int // Total of that day, for the daily limit
+  guild    Guild  @relation(fields: [guildId], references: [id], onDelete: Cascade)
+
+  @@id([guildId, userId, level])
+}
+
 // Updated in the same transaction as the winnings
 model GameStats {
   guildId         String
   userId          String
-  game            String // blackjack, roulette, slots or scratch
+  game            String // blackjack, roulette, slots, scratch or minesweeper
   played          Int    @default(0)
   won             Int    @default(0) // Games that ended with a profit
   staked          Int    @default(0)
@@ -227,7 +264,7 @@ model GameStats {
   biggestWin      Int    @default(0) // Best profit in one game
   winStreak       Int    @default(0) // Wins in a row, up to now
   bestWinStreak   Int    @default(0)
-  highlights      Int    @default(0) // Blackjacks at blackjack, single numbers hit at roulette, jackpots at the slot machine, three pandas on a scratch card
+  highlights      Int    @default(0) // Blackjacks at blackjack, single numbers hit at roulette, jackpots at the slot machine, three pandas on a scratch card, expert grids at minesweeper
   highlightStreak Int    @default(0) // The same, in a row, up to now
   guild           Guild  @relation(fields: [guildId], references: [id], onDelete: Cascade)
 

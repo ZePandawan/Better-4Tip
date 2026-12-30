@@ -71,6 +71,7 @@ node --env-file=src/.env src/app.js
 | `/roulette` | Opens a roulette table in the channel, where up to 8 members bet 10 to 1,000 Tips each per round, on numbers or on the outside bets. The wheel spins 60 seconds after the first bet, or as soon as every member who bet has clicked "Lancer la roue" (the bot needs the "View Channel", "Send Messages", "Embed Links" and "Attach Files" permissions there) |
 | `/machine-a-sous` | Spins a slot machine for 10 to 1,000 Tips. Three pandas also win a share of the jackpot of the server, in proportion to the bet (all of it for 1,000 Tips). The jackpot grows with 10% of the lost bets |
 | `/grattage` | Buys a scratch card for 50, 200 or 1,000 Tips. Scratch its nine boxes one by one with the buttons: three identical symbols win their prize, up to 50,000 Tips. One card at a time per member, and after 10 minutes without a click, the bot scratches the rest for you |
+| `/demineur` | Starts a minesweeper grid, free to play, at one of four levels: 5 x 5, 10 x 10, 15 x 15 or 20 x 15. A win gives 50, 200, 500 or 1,000 Tips, up to 2,000 Tips per day (Paris time) for all the levels together. The first dig is always safe, and every grid can be finished without guessing. The buttons show a zone of 5 x 5 cells, chosen in a menu, and dig or put flags. Several moves can also be typed at once (`B4 C7 !D5`, where `!` is a flag). One grid at a time per member, without a time limit |
 
 To add a command, create a file in `src/commands` that exports `data` (its name and description) and `run`. `/help` picks it up automatically. If its messages have buttons that must survive a restart of the bot, start their custom ID with the command name (`event:join:12`) and also export `runComponent`, which receives them.
 
@@ -93,6 +94,8 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 | `SlotJackpot` | Jackpot of the slot machine, per server |
 | `SlotSpin` | Slot machine spins whose result is not shown yet |
 | `ScratchCard` | Last scratch card of each member, per server |
+| `MinesweeperGame` | Last minesweeper grid of each member, per server |
+| `MinesweeperRecord` | Best time of each member at each minesweeper level, and what they won that day |
 | `GameStats` | Statistics of each member, per server and game |
 | `Achievement` | Achievements unlocked by each member |
 | `MemberXp` | XP, messages and voice time of each member, per server |
@@ -111,6 +114,8 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 `/machine-a-sous` takes the bet, draws the reels, pays the winnings and updates the jackpot in one transaction, before the animation. `src/services/slots.js` checks `SlotSpin` every 10 seconds to show the results that a restart of the bot interrupted.
 
 `/grattage` takes the price and draws the whole card in one transaction, but only pays the winnings once the card is finished, so that `/tips` and `/stats` don't give the result away. `src/services/scratch.js` checks `ScratchCard` every 10 seconds to finish the abandoned cards, and shows the results that a restart of the bot interrupted.
+
+`/demineur` places the mines at the first dig and saves each move in `MinesweeperGame`, so a game continues after a restart of the bot. The win is paid in the same transaction as the last move, within the daily limit counted in `MinesweeperRecord`.
 
 `/boutique` takes the Tips and saves the purchase together, then gives the role. If Discord refuses it, the purchase is cancelled and the Tips are given back. A color role is created the first time someone buys it. The statistics and the achievements are saved in the same transaction as the winnings.
 
@@ -134,6 +139,9 @@ The data is stored in a SQLite database, `prisma/database.db`. This file is not 
 - `src/games/slots/machine.js`, `symbols.js` and `spin.js`: drawing of the machine and its symbols, and its animation
 - `src/games/scratch/rules.js`: prices, prizes and chances of the scratch cards. They give back 93 to 95% of the prices in the long run: after a change, `node -p "require('./src/games/scratch/rules').getReturn('gold')"` gives the new rate of a card (`bamboo`, `lantern` or `gold`), which must stay below 1
 - `src/games/scratch/card.js`: drawing of the scratch cards
+- `src/games/minesweeper/rules.js`: levels, rewards and daily limit. The columns and rows must be multiples of 5, 20 x 15 at most. After a change of the levels or the rewards, register the slash commands again
+- `src/games/minesweeper/generator.js`: places the mines so that logic is enough to finish the grid
+- `src/games/minesweeper/board.js`: drawing of the grid
 - `src/games/drawing.js`: what the drawings of all the games share (fonts, cloth, panels, chips, panda)
 
 ### Interesting commands

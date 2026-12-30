@@ -103,4 +103,4 @@ function listWallets(guildId) {
     });
 }
 
-module.exports = { claimDaily, getStreak, getWallet, give, listWallets, moveMoney };
+module.exports = { claimDaily, getStreak, getToday, getWallet, give, listWallets, moveMoney };
